@@ -12,4 +12,6 @@ export const env = {
   apiBaseUrl: process.env.NEXT_PUBLIC_API_BASE_URL ?? process.env.EXPO_PUBLIC_API_BASE_URL ?? "",
   /** 웹 푸시용 VAPID 공개키 (웹 전용) */
   vapidPublicKey: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "",
+  /** GA4 웹 측정 ID(G-…). 비우면 분석을 켜지 않는다 (웹 전용) */
+  gaMeasurementId: process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ?? "",
 } as const;

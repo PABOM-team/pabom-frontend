@@ -75,7 +75,8 @@ export function createGtagTransport({
 }
 
 /** 로그인하러 다녀온 곳은 유입 경로가 아니다 */
-const LOGIN_HOST = /^(accounts\.kakao\.com|kauth\.kakao\.com|accounts\.google\.com|(dev\.)?api\.pabom\.app)$/;
+const LOGIN_HOST =
+  /^(accounts\.kakao\.com|kauth\.kakao\.com|accounts\.google\.com|(dev\.)?api\.pabom\.app)$/;
 
 /** 어디서 왔는지는 사이트까지만 보낸다. 주소의 경로·쿼리에는 검색어나 로그인 코드가 들어 있을 수 있다 */
 export function cleanReferrer(referrer: string, ownHost: string) {

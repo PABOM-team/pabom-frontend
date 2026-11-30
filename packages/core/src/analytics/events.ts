@@ -2,7 +2,7 @@ import type { SpeciesId } from "../domain/species";
 import type { AuthProvider } from "../domain/user";
 
 /**
- * GA4 로 보내는 이벤트와 속성의 유일한 원본 (docs/superpowers/specs/2026-11-30-ga4-funnel-design.md 4장).
+ * GA4 로 보내는 이벤트와 속성의 유일한 원본.
  * 이름을 바꾸면 지난 데이터와 이어지지 않으니 새 이름을 더한다.
  * 개체 이름·ID, 닉네임, 메모, 체중 값, 사진, 오류 문구, 토큰은 절대 넣지 않는다
  */

@@ -1,5 +1,6 @@
 import { env } from "../config/env";
 import type { EventName, EventParams } from "./events";
+import { screenOf } from "./screens";
 import { appEnvOf } from "./values";
 
 export type Screen = { name: string; path: string };
@@ -17,10 +18,12 @@ export type AnalyticsTransport = {
 const VALUE_MAX = 100;
 
 let transport: AnalyticsTransport | undefined;
+let lastPathname: string | undefined;
 
 /** 전송기를 끼운다. 끼우지 않으면(수집이 꺼진 환경) 모든 함수가 아무 일도 하지 않는다 */
 export function configureAnalytics(next: AnalyticsTransport | undefined) {
   transport = next;
+  lastPathname = undefined;
 }
 
 /** 분석이 실패해도(광고 차단 등) 로그인·저장은 그대로 되어야 한다 */
@@ -43,6 +46,15 @@ export function track<E extends EventName>(name: E, params: EventParams<E>) {
       clip(value),
     ]);
     to.event(name, { ...Object.fromEntries(entries), app_env: appEnvOf(env.apiBaseUrl) });
+  });
+}
+
+/** 화면 조회. 다시 그려질 때 같은 주소로 또 불려도 한 번만 보낸다 */
+export function trackScreen(pathname: string) {
+  attempt((to) => {
+    if (pathname === lastPathname) return;
+    lastPathname = pathname;
+    to.screen(screenOf(pathname));
   });
 }
 

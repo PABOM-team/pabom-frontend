@@ -82,7 +82,10 @@ it("열린 시도를 두고 다시 오면 취소로 남기고 welcome_view", asy
 });
 
 it("내 정보를 다시 불러와 또 401 이어도 welcome_view 는 하나다", async () => {
-  vi.spyOn(meApi, "get").mockImplementation(loggedOut);
+  // 두 번째는 천천히 실패해, 그사이 '불러오는 중'이 화면에 그려진다
+  const slowly = () =>
+    new Promise<never>((_, reject) => setTimeout(() => reject(httpError(401)), 30));
+  vi.spyOn(meApi, "get").mockImplementationOnce(loggedOut).mockImplementation(slowly);
   const client = new QueryClient();
   render(
     <QueryClientProvider client={client}>
@@ -90,7 +93,11 @@ it("내 정보를 다시 불러와 또 401 이어도 welcome_view 는 하나다"
     </QueryClientProvider>,
   );
   await waitFor(() => expect(names()).toEqual(["welcome_view"]));
-  await act(() => client.refetchQueries());
+  const again = client.refetchQueries();
+  const settle = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
+  await settle(10);
+  await again;
+  await settle(30);
   expect(meApi.get).toHaveBeenCalledTimes(2);
   expect(names()).toEqual(["welcome_view"]);
 });

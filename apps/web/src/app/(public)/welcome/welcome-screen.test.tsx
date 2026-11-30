@@ -81,6 +81,20 @@ it("열린 시도를 두고 다시 오면 취소로 남기고 welcome_view", asy
   expect(log[0]![1]).toMatchObject({ method: "google", reason: "cancelled" });
 });
 
+it("내 정보를 다시 불러와 또 401 이어도 welcome_view 는 하나다", async () => {
+  vi.spyOn(meApi, "get").mockImplementation(loggedOut);
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <WelcomeScreen />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(names()).toEqual(["welcome_view"]));
+  await act(() => client.refetchQueries());
+  expect(meApi.get).toHaveBeenCalledTimes(2);
+  expect(names()).toEqual(["welcome_view"]);
+});
+
 it("카카오 버튼을 누르면 login_start", async () => {
   vi.spyOn(authApi, "loginUrl").mockReturnValue(new Promise(() => undefined));
   await open(loggedOut);

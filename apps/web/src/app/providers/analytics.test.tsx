@@ -96,6 +96,39 @@ it("표시가 없으면 GA 쿠키를 그대로 둔다", () => {
   document.cookie = "_ga=; Max-Age=0; Path=/";
 });
 
+it.each([
+  ["dataLayer 가 배열이 아님", { value: {}, configurable: true, writable: true }],
+  ["dataLayer 가 고정된 배열", { value: Object.freeze([]), configurable: true, writable: true }],
+  [
+    "dataLayer 를 undefined 로 고정",
+    { get: () => undefined, set: () => undefined, configurable: true },
+  ],
+])("차단기가 만든 환경(%s)에서도 앱은 뜨고 스크립트는 부르지 않는다", (_, descriptor) => {
+  Object.defineProperty(window, "dataLayer", descriptor);
+  expect(() => startAnalytics(ID)).not.toThrow();
+  expect(() => track("welcome_view", {})).not.toThrow();
+  render(at("/home"));
+  expect(screen.queryByTestId("gtag")).toBeNull();
+});
+
+it("localStorage 읽기가 막혀 있어도 켜진다", () => {
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+    throw new Error("denied");
+  });
+  expect(() => startAnalytics(ID)).not.toThrow();
+  expect(commands().map(([command]) => command)).toContain("config");
+});
+
+it("탈퇴 표시가 있는데 쿠키를 지우지 못하면 켜지 않는다", () => {
+  localStorage.setItem(RESET_KEY, "1");
+  vi.spyOn(document, "cookie", "get").mockImplementation(() => {
+    throw new Error("denied");
+  });
+  expect(() => startAnalytics(ID)).not.toThrow();
+  expect(window.dataLayer).toBeUndefined();
+  expect(localStorage.getItem(RESET_KEY)).toBe("1");
+});
+
 it("localStorage 가 막혀 있어도 켜진다", () => {
   vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
     throw new Error("denied");

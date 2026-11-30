@@ -21,7 +21,7 @@ type GtagOptions = {
   origin: string;
   referrer: string;
   /** dev 는 개발자 트래픽으로 표시해 운영 숫자에서 뺀다 */
-  debug: boolean;
+  appEnv: "prod" | "dev";
   gtag: (...args: unknown[]) => void;
   storage: Pick<Storage, "setItem"> | undefined;
 };
@@ -38,7 +38,7 @@ export function createGtagTransport({
   measurementId,
   origin,
   referrer,
-  debug,
+  appEnv,
   gtag,
   storage,
 }: GtagOptions): AnalyticsTransport {
@@ -50,7 +50,7 @@ export function createGtagTransport({
 
   const moveTo = (screen: Screen) => {
     page = pageOf(screen);
-    gtag("set", { ...page, page_referrer: referrer });
+    gtag("set", { ...page, page_referrer: referrer, app_env: appEnv });
   };
 
   gtag("js", new Date());
@@ -60,14 +60,14 @@ export function createGtagTransport({
     allow_google_signals: false,
     allow_ad_personalization_signals: false,
     // false 로 넣어도 디버그로 보므로 운영에서는 키를 뺀다
-    ...(debug ? { debug_mode: true } : {}),
+    ...(appEnv === "dev" ? { debug_mode: true } : {}),
   });
 
   return {
     event: (name, params) => gtag("event", name, { ...params, ...page }),
     screen: (screen) => {
       moveTo(screen ?? UNNAMED);
-      if (screen) gtag("event", "page_view", page);
+      if (screen) gtag("event", "page_view", { ...page, app_env: appEnv });
     },
     // 떠 있는 gtag 가 같은 값으로 다시 쓸 수 있어 여기서 지우지 않는다
     reset: () => storage?.setItem(RESET_KEY, "1"),

@@ -14,7 +14,7 @@ const make = (over: Partial<Parameters<typeof createGtagTransport>[0]> = {}) => 
     measurementId: "G-TEST",
     origin: "https://pabom.app",
     referrer: "",
-    debug: false,
+    appEnv: "prod",
     gtag,
     storage,
     ...over,
@@ -31,6 +31,7 @@ describe("createGtagTransport", () => {
       page_location: "https://pabom.app/",
       page_title: "other",
       page_referrer: "",
+      app_env: "prod",
     });
     expect(gtag.mock.calls[2]).toEqual([
       "config",
@@ -44,7 +45,7 @@ describe("createGtagTransport", () => {
   });
 
   it("debug_mode 는 dev 에서만 있고 prod 에는 키도 없다", () => {
-    expect(make({ debug: true }).gtag.mock.calls[2]![2]).toHaveProperty("debug_mode", true);
+    expect(make({ appEnv: "dev" }).gtag.mock.calls[2]![2]).toHaveProperty("debug_mode", true);
     expect(make().gtag.mock.calls[2]![2]).not.toHaveProperty("debug_mode");
   });
 
@@ -54,8 +55,8 @@ describe("createGtagTransport", () => {
     transport.screen({ name: "pet_detail", path: "/pets/[petId]" });
     const page = { page_location: "https://pabom.app/pets/[petId]", page_title: "pet_detail" };
     expect(gtag.mock.calls).toEqual([
-      ["set", { ...page, page_referrer: "https://www.naver.com/" }],
-      ["event", "page_view", page],
+      ["set", { ...page, page_referrer: "https://www.naver.com/", app_env: "prod" }],
+      ["event", "page_view", { ...page, app_env: "prod" }],
     ]);
   });
 
@@ -65,7 +66,15 @@ describe("createGtagTransport", () => {
     gtag.mockClear();
     transport.screen(null);
     expect(gtag.mock.calls).toEqual([
-      ["set", { page_location: "https://pabom.app/", page_title: "other", page_referrer: "" }],
+      [
+        "set",
+        {
+          page_location: "https://pabom.app/",
+          page_title: "other",
+          page_referrer: "",
+          app_env: "prod",
+        },
+      ],
     ]);
   });
 

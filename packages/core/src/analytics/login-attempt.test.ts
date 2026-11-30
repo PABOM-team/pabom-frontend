@@ -115,6 +115,39 @@ it("페이지를 옮겨도 닫힌 시도는 닫혀 있다", async () => {
   expect(names()).toEqual(["login_start", "login"]);
 });
 
+it("뒤로 가서 되살아난 첫 화면이 이미 끝난 로그인을 취소로 세지 않는다", async () => {
+  const welcome = await openPage();
+  welcome.start("kakao");
+  const callback = await openPage();
+  callback.success("kakao", "member");
+  // 브라우저가 첫 화면 문서를 메모리째 되살린다 (bfcache)
+  welcome.abandon();
+  expect(names()).toEqual(["login_start", "login"]);
+});
+
+it("다른 문서에서 새로 시작한 로그인도 이어받는다", async () => {
+  const first = await openPage();
+  first.start("kakao");
+  first.abandon();
+  (await openPage()).start("google");
+  first.abandon();
+  expect(sent().at(-1)).toEqual(["login_fail", { method: "google", reason: "cancelled" }]);
+});
+
+it("읽기는 되고 쓰기만 막히면 낡은 저장 값 대신 메모리를 쓴다", async () => {
+  const stale = JSON.stringify({ method: "kakao", open: false });
+  vi.stubGlobal("sessionStorage", {
+    getItem: () => stale,
+    setItem: () => {
+      throw new Error("quota");
+    },
+  });
+  const loginAttempt = await openPage();
+  loginAttempt.start("google");
+  loginAttempt.success("google", "member");
+  expect(names()).toEqual(["login_start", "login"]);
+});
+
 it("저장된 값이 깨져 있으면 시도가 없는 것으로 본다", async () => {
   sessionStorage.setItem("pabom-login-attempt", "{이상한 값");
   (await openPage()).abandon();

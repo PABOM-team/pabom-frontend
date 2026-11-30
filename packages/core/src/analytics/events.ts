@@ -1,0 +1,57 @@
+import type { SpeciesId } from "../domain/species";
+import type { AuthProvider } from "../domain/user";
+
+/**
+ * GA4 로 보내는 이벤트와 속성의 유일한 원본 (docs/superpowers/specs/2026-11-30-ga4-funnel-design.md 4장).
+ * 이름을 바꾸면 지난 데이터와 이어지지 않으니 새 이름을 더한다.
+ * 개체 이름·ID, 닉네임, 메모, 체중 값, 사진, 오류 문구, 토큰은 절대 넣지 않는다
+ */
+export const EVENTS = {
+  welcome_view: [],
+  login_start: ["method"],
+  login: ["method", "result"],
+  login_fail: ["method", "reason"],
+  sign_up: ["method"],
+  pet_register_start: ["entry"],
+  pet_register_step: ["step_name", "entry"],
+  pet_register_complete: ["entry", "species", "stage_known", "has_photo", "has_weight"],
+  pet_register_later: [],
+  pet_register_exit: ["step_name", "dirty"],
+  pet_register_fail: ["reason"],
+  task_complete: ["care_item", "source", "overdue"],
+  task_undo: ["care_item", "undo_from"],
+  task_skip: ["care_item", "has_reason"],
+  task_postpone: ["care_item"],
+  record_add: ["care_item", "pet_count"],
+  // 알림은 앱만 보낸다. 웹 푸시는 아직 쓰는 화면이 없다
+  push_permission_result: ["result", "entry"],
+  push_open: [],
+} as const satisfies Record<string, readonly string[]>;
+
+export type EventName = keyof typeof EVENTS;
+
+export type YesNo = "yes" | "no";
+/** 저장소가 막힌 브라우저에서는 가입할 때 로그인 방식을 모를 수 있다 */
+export type LoginMethod = AuthProvider | "unknown";
+
+/** 속성 값. 참·거짓은 웹과 앱의 표현이 달라 yes/no 로 보낸다 */
+type ParamValues = {
+  method: LoginMethod;
+  result: "needs_agreement" | "member" | "granted" | "denied";
+  reason: string;
+  entry: "onboarding" | "in_app" | "register" | "settings";
+  step_name: "group" | "species" | "basic";
+  species: SpeciesId;
+  stage_known: YesNo;
+  has_photo: YesNo;
+  has_weight: YesNo;
+  dirty: YesNo;
+  care_item: string;
+  source: "home" | "pet_detail";
+  overdue: YesNo;
+  undo_from: "toast" | "menu";
+  has_reason: YesNo;
+  pet_count: number;
+};
+
+export type EventParams<E extends EventName> = Pick<ParamValues, (typeof EVENTS)[E][number]>;

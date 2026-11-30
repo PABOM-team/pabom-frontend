@@ -1,0 +1,51 @@
+import { env } from "../config/env";
+import type { EventName, EventParams } from "./events";
+import { appEnvOf } from "./values";
+
+export type Screen = { name: string; path: string };
+
+/** 실제로 보내는 쪽. 웹은 gtag, 앱은 Firebase 를 끼운다 */
+export type AnalyticsTransport = {
+  event(name: string, params: Record<string, string | number>): void;
+  /** null 은 이름 없는 화면(로그인 콜백 등). 화면 조회를 보내지 않는다 */
+  screen(screen: Screen | null): void;
+  /** 기기 식별값을 새로 만든다 (탈퇴) */
+  reset(): void;
+};
+
+/** GA 속성 값 한도. 넘는 값은 GA 가 버리므로 미리 자른다 */
+const VALUE_MAX = 100;
+
+let transport: AnalyticsTransport | undefined;
+
+/** 전송기를 끼운다. 끼우지 않으면(수집이 꺼진 환경) 모든 함수가 아무 일도 하지 않는다 */
+export function configureAnalytics(next: AnalyticsTransport | undefined) {
+  transport = next;
+}
+
+/** 분석이 실패해도(광고 차단 등) 로그인·저장은 그대로 되어야 한다 */
+function attempt(send: (to: AnalyticsTransport) => void) {
+  if (!transport) return;
+  try {
+    send(transport);
+  } catch (error) {
+    if (process.env.NODE_ENV !== "production") console.warn("[analytics] 보내지 못했어요", error);
+  }
+}
+
+const clip = (value: string | number) =>
+  typeof value === "string" ? value.slice(0, VALUE_MAX) : value;
+
+export function track<E extends EventName>(name: E, params: EventParams<E>) {
+  attempt((to) => {
+    const entries = Object.entries<string | number>(params).map(([key, value]) => [
+      key,
+      clip(value),
+    ]);
+    to.event(name, { ...Object.fromEntries(entries), app_env: appEnvOf(env.apiBaseUrl) });
+  });
+}
+
+export function resetAnalytics() {
+  attempt((to) => to.reset());
+}

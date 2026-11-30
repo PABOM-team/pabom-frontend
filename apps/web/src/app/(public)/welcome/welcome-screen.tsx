@@ -2,7 +2,10 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { track } from "@pabom/core/analytics/analytics";
+import { loginAttempt } from "@pabom/core/analytics/login-attempt";
+import { getHttpStatus } from "@pabom/core/api/errors";
 import { meQueries } from "@/entities/session";
 import { FootprintWalk, LoginButtons, LoginLoading, safeNext, WelcomeHero } from "@/features/auth";
 import { PabomLogo } from "@/shared/ui/pabom-logo";
@@ -14,12 +17,25 @@ import { PabomLogo } from "@/shared/ui/pabom-logo";
 export function WelcomeScreen() {
   const router = useRouter();
   const next = safeNext(useSearchParams().get("next"));
-  const { data: me } = useQuery({ ...meQueries.detail(), retry: false });
+  const { data: me, error } = useQuery({ ...meQueries.detail(), retry: false });
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (me) router.replace(me.status === "PENDING_TERMS" ? "/agreements" : (next ?? "/home"));
   }, [me, next, router]);
+
+  // 카카오·구글에 간 채로 이 화면이 새로 열렸다면 그만두고 돌아온 것이다.
+  // 내 정보가 온 뒤가 아니라 열릴 때 봐야, 그사이 누른 로그인을 취소로 잘못 보지 않는다
+  useEffect(() => loginAttempt.abandon(), []);
+
+  // 오프라인·서버 오류로 온 기존 회원은 세지 않는다
+  const loggedOut = getHttpStatus(error) === 401;
+  const viewed = useRef(false);
+  useEffect(() => {
+    if (!loggedOut || viewed.current) return;
+    viewed.current = true;
+    track("welcome_view", {});
+  }, [loggedOut]);
 
   return (
     // 히어로 아래 흐림 막(brand 로 끝남)과 이어지도록 60% 에서 brand 에 닿는다

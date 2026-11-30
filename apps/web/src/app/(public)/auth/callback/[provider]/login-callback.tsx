@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { LoginLoading, takeLoginNext } from "@/features/auth";
+import { loginAttempt } from "@pabom/core/analytics/login-attempt";
 import { authApi } from "@pabom/core/api/endpoints";
 import { getErrorMessage } from "@pabom/core/api/errors";
 import { applyLoginResult } from "@pabom/core/api/session";
@@ -18,6 +19,13 @@ import { toast } from "@/shared/ui/toast";
 class LoginCanceled extends Error {}
 /** 인가 코드는 있는데 state가 없는 경우. 백엔드가 CSRF 검사를 못 하니 부르지 않는다 */
 class MissingState extends Error {}
+
+const failReasonOf = (error: unknown) =>
+  error instanceof LoginCanceled
+    ? "cancelled"
+    : error instanceof MissingState
+      ? "no_state"
+      : "error";
 
 /**
  * 카카오·구글이 백엔드 Redirect URI(이 웹의 /api/v1/auth/{provider}/callback)로 돌려보내면
@@ -60,13 +68,19 @@ export function LoginCallback() {
       // 이전 계정(탈퇴·로그아웃한 계정)의 내 정보·목록이 남아 있지 않게 비운다
       queryClient.clear();
       // 가입 토큰이 왔거나 약관 동의 전 회원이면 약관 동의로 (탈퇴 뒤 같은 계정으로 다시 가입할 때도)
-      if (applyLoginResult(login, provider.data!) === "agreements") {
+      const destination = applyLoginResult(login, provider.data!);
+      loginAttempt.success(
+        provider.data!,
+        destination === "agreements" ? "needs_agreement" : "member",
+      );
+      if (destination === "agreements") {
         router.replace(next ? `/agreements?next=${encodeURIComponent(next)}` : "/agreements");
       } else {
         router.replace(next ?? "/home");
       }
     },
     onError: (error) => {
+      loginAttempt.fail(provider.data!, failReasonOf(error));
       if (!(error instanceof LoginCanceled)) {
         // 응답 모양이 스키마와 다르면 화면에는 일반 문구만 나오니, 원인은 콘솔에 남긴다
         console.error("[auth] 로그인 콜백 실패", error);
@@ -81,12 +95,16 @@ export function LoginCallback() {
     started.current = true;
     if (!provider.success || errorCode) {
       // 동의 화면에서 취소(access_denied)는 조용히, 백엔드 오류는 문구를 보여 주고 첫 화면으로
-      if (provider.success && errorCode !== "access_denied") toast(errorMessage ?? FAILED);
+      if (provider.success) {
+        const canceled = errorCode === "access_denied";
+        loginAttempt.fail(provider.data, canceled ? "cancelled" : "error");
+        if (!canceled) toast(errorMessage ?? FAILED);
+      }
       router.replace("/welcome");
       return;
     }
     login.mutate();
-  }, [provider.success, errorCode, errorMessage, login, router]);
+  }, [provider.success, provider.data, errorCode, errorMessage, login, router]);
 
   return <LoginLoading />;
 }

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { petQueries } from "@/entities/pet";
 import { meQueries } from "@/entities/session";
 import { useResetSession } from "@/features/auth";
+import { resetAnalytics } from "@pabom/core/analytics/analytics";
 import { meApi } from "@pabom/core/api/endpoints";
 import { getErrorMessage } from "@pabom/core/api/errors";
 import { getStoredAccount } from "@pabom/core/api/session";
@@ -40,6 +41,8 @@ export function WithdrawScreen() {
   const withdraw = useMutation({
     mutationFn: meApi.withdraw,
     onSuccess: () => {
+      // 탈퇴한 사람의 이용 기록이 이 기기의 다음 사람과 이어지지 않게 한다
+      resetAnalytics();
       // 탈퇴한 계정의 토큰·회원 정보·돌아갈 곳을 모두 지워, 같은 계정으로 다시 가입하면 약관 동의부터
       resetSession();
       toast("탈퇴했어요. 그동안 고마웠어요.");

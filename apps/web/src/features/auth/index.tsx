@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { meQueries } from "@/entities/session";
+import { loginAttempt } from "@pabom/core/analytics/login-attempt";
 import { authApi } from "@pabom/core/api/endpoints";
 import { getErrorMessage } from "@pabom/core/api/errors";
 import { clearSession, isSignedOut } from "@pabom/core/api/session";
@@ -82,7 +83,10 @@ export function LoginButtons({
   const loginUrl = useMutation({
     mutationFn: authApi.loginUrl,
     onSuccess: ({ authorizationUrl }) => window.location.assign(authorizationUrl),
-    onError: (error) => toast(getErrorMessage(error, "로그인을 시작하지 못했어요.")),
+    onError: (error, provider) => {
+      loginAttempt.fail(provider, "error");
+      toast(getErrorMessage(error, "로그인을 시작하지 못했어요."));
+    },
   });
   // 주소를 받은 뒤 화면이 넘어갈 때까지도 다시 누르지 못하게 한다
   const busy = loginUrl.isPending || loginUrl.isSuccess;
@@ -95,7 +99,9 @@ export function LoginButtons({
   // 카카오·구글 화면에서 뒤로 오면 페이지가 그대로 복원되니 버튼을 다시 풀어 준다
   useEffect(() => {
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) reset();
+      if (!event.persisted) return;
+      loginAttempt.abandon();
+      reset();
     };
     window.addEventListener("pageshow", onPageShow);
     return () => window.removeEventListener("pageshow", onPageShow);
@@ -107,6 +113,7 @@ export function LoginButtons({
       return;
     }
     rememberLoginNext(next);
+    loginAttempt.start(provider);
     loginUrl.mutate(provider);
   };
 

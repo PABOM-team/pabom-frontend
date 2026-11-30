@@ -5,10 +5,16 @@ import { ChevronRightIcon } from "@/shared/ui/icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
+import { track } from "@pabom/core/analytics/analytics";
 import { meApi } from "@pabom/core/api/endpoints";
 import { getApiError, getErrorMessage } from "@pabom/core/api/errors";
 import { queryKeys } from "@pabom/core/api/query-keys";
-import { clearSignupSession, getSignupSession, setAccessToken } from "@pabom/core/api/session";
+import {
+  clearSignupSession,
+  getSignupSession,
+  getStoredAccount,
+  setAccessToken,
+} from "@pabom/core/api/session";
 import { AGREEMENTS, type AgreementType } from "@pabom/core/domain/user";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/form";
@@ -51,6 +57,7 @@ export function AgreementsScreen() {
       return meApi.agree([...checked], signup.token);
     },
     onSuccess: ({ accessToken }) => {
+      track("sign_up", { method: getStoredAccount()?.provider ?? "unknown" });
       setAccessToken(accessToken);
       clearSignupSession();
       queryClient.removeQueries({ queryKey: queryKeys.me });

@@ -7,6 +7,8 @@ import { CareItemIcon, recordQueries } from "@/entities/record";
 import { routineQueries } from "@/entities/routine";
 import { useDefaultFoodNameResolver, useFeedResultSet } from "@/entities/species";
 import { useWeightStageToast } from "@/features/pet-lifecycle";
+import { track } from "@pabom/core/analytics/analytics";
+import { careItemValue } from "@pabom/core/analytics/values";
 import { recordsApi } from "@pabom/core/api/endpoints";
 import { getErrorMessage } from "@pabom/core/api/errors";
 import { invalidateCareData } from "@pabom/core/api/query-keys";
@@ -175,6 +177,8 @@ export function AddRecordSheet({
         ),
       ),
     onSuccess: (saved) => {
+      // 여러 마리여도 한 번의 행동이다
+      track("record_add", { care_item: careItemValue(item!), pet_count: selectedPets.length });
       onOpenChange(false);
       // 기록 완료 토스트 · 되돌리기로 바로 취소 (Figma R03 4)
       toast(

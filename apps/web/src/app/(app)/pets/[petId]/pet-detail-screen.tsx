@@ -54,6 +54,7 @@ export function PetDetailScreen() {
   const [editRecordId, setEditRecordId] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const actions = useTaskActions({
+    source: "pet_detail",
     onEditRecord: setEditRecordId,
     onEditRoutine: (task) => router.push(`/pets/${task.petId}/routines?edit=${task.routineId}`),
   });
@@ -338,7 +339,9 @@ function TaskRow({
   const badge = task.overdueDays > 0 ? `${task.overdueDays}일 지남` : "오늘";
   return (
     <div className="relative flex items-center gap-3 px-4 py-3.5">
-      {first ? null : <span aria-hidden className="absolute top-0 right-4 left-16 h-px bg-border" />}
+      {first ? null : (
+        <span aria-hidden className="absolute top-0 right-4 left-16 h-px bg-border" />
+      )}
       <button
         type="button"
         onClick={onOpen}

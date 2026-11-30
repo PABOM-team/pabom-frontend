@@ -1,0 +1,49 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { EVENTS, type EventName } from "./events";
+
+/** 이벤트를 심은 앱. 모바일 앱 호출을 넣을 때 "mobile" 을 더한다 */
+const APPS = ["web"] as const;
+
+/** 화면 코드에 있어야 하는 글자. 웹·앱에 같은 호출을 두 번 쓰므로 빠뜨린 것을 여기서 잡는다 */
+const CALLS: Record<EventName, { call: string; mobileOnly?: true }> = {
+  welcome_view: { call: 'track("welcome_view"' },
+  login_start: { call: "loginAttempt.start(" },
+  login: { call: "loginAttempt.success(" },
+  login_fail: { call: "loginAttempt.fail(" },
+  sign_up: { call: 'track("sign_up"' },
+  pet_register_start: { call: "tracker.mount(" },
+  pet_register_step: { call: "tracker.step(" },
+  pet_register_complete: { call: "tracker.complete(" },
+  pet_register_later: { call: "tracker.later(" },
+  pet_register_exit: { call: "tracker.unmount(" },
+  pet_register_fail: { call: "tracker.fail(" },
+  task_complete: { call: 'track("task_complete"' },
+  task_undo: { call: 'track("task_undo"' },
+  task_skip: { call: 'track("task_skip"' },
+  task_postpone: { call: 'track("task_postpone"' },
+  record_add: { call: 'track("record_add"' },
+  push_permission_result: { call: 'track("push_permission_result"', mobileOnly: true },
+  push_open: { call: 'track("push_open"', mobileOnly: true },
+};
+
+const root = join(import.meta.dirname, "../../../../apps");
+
+const sourceOf = (app: string) =>
+  readdirSync(join(root, app, "src"), { recursive: true, encoding: "utf8" })
+    .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
+    .map((file) => readFileSync(join(root, app, "src", file), "utf8"))
+    .join("\n");
+
+it("모든 이벤트에 호출 자리가 정해져 있다", () => {
+  expect(new Set(Object.keys(CALLS))).toEqual(new Set(Object.keys(EVENTS)));
+});
+
+describe.each(APPS)("%s", (app) => {
+  const source = sourceOf(app);
+  it.each(Object.entries(CALLS).filter(([, { mobileOnly }]) => !mobileOnly))(
+    "%s 를 보낸다",
+    (_, { call }) => expect(source.includes(call), call).toBe(true),
+  );
+});

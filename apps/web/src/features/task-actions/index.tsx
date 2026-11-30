@@ -3,6 +3,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useWeightStageToast } from "@/features/pet-lifecycle";
+import { track } from "@pabom/core/analytics/analytics";
+import type { EventParams } from "@pabom/core/analytics/events";
+import { careItemValue, isTaskOverdue, yesNo } from "@pabom/core/analytics/values";
 import { recordsApi, routinesApi } from "@pabom/core/api/endpoints";
 import { getApiError, getErrorMessage } from "@pabom/core/api/errors";
 import { invalidateCareData } from "@pabom/core/api/query-keys";
@@ -23,9 +26,12 @@ export type { TaskMenuItem } from "./task-sheet";
  * 기록 정정·일정 수정은 다른 기능이라 화면에서 콜백으로 넘겨받는다.
  */
 export function useTaskActions({
+  source,
   onEditRecord,
   onEditRoutine,
 }: {
+  /** 어느 화면에서 하는 행동인지 (이용 통계) */
+  source: EventParams<"task_complete">["source"];
   onEditRecord: (recordId: string) => void;
   onEditRoutine: (task: Task) => void;
 }) {
@@ -42,10 +48,16 @@ export function useTaskActions({
   const refresh = () => invalidateCareData(queryClient);
   const suggestStage = useWeightStageToast();
 
-  const undoRecord = (recordId: string) =>
+  const trackUndo = (task: Task, undo_from: EventParams<"task_undo">["undo_from"]) =>
+    track("task_undo", { care_item: careItemValue(task.careItem), undo_from });
+
+  const undoRecord = (recordId: string, task: Task) =>
     recordsApi
       .remove(recordId)
-      .then(refresh)
+      .then(() => {
+        trackUndo(task, "toast");
+        return refresh();
+      })
       .catch((error) => toast(getErrorMessage(error, "되돌리지 못했어요.")));
 
   const complete = useMutation({
@@ -53,9 +65,14 @@ export function useTaskActions({
       routinesApi.complete(task.routineId, input),
     onMutate: ({ task }) => setCheckingId(task.routineId),
     onSuccess: ({ record }, { task }) => {
+      track("task_complete", {
+        care_item: careItemValue(task.careItem),
+        source,
+        overdue: yesNo(isTaskOverdue(task)),
+      });
       setCompleting(null);
       toast(`'${task.careItemName}' 기록을 저장했어요`, {
-        action: { label: "되돌리기", onClick: () => undoRecord(record.id) },
+        action: { label: "되돌리기", onClick: () => undoRecord(record.id, task) },
       });
       // 체중을 남기면 단계 확인 전·성체 참고 체중·체중 정체에 맞춰 체크 리스트 바꾸기를 제안한다 (C3)
       if (record.weightG) {
@@ -83,7 +100,8 @@ export function useTaskActions({
   const postpone = useMutation({
     mutationFn: ({ task, date }: { task: Task; date: string }) =>
       routinesApi.postpone(task.routineId, date),
-    onSuccess: (_, { date }) => {
+    onSuccess: (_, { task, date }) => {
+      track("task_postpone", { care_item: careItemValue(task.careItem) });
       setPostponing(null);
       toast(`${formatShortDay(date)}로 미뤘어요`);
     },
@@ -95,7 +113,13 @@ export function useTaskActions({
     mutationFn: ({ task, reason }: { task: Task; reason: string | null }) =>
       routinesApi.skip(task.routineId, reason),
     // 건너뛴 할 일은 '완료·건너뜀'으로 옮겨 가니 토스트는 두지 않는다 (Figma에 없음)
-    onSuccess: () => setSkipping(null),
+    onSuccess: (_, { task, reason }) => {
+      track("task_skip", {
+        care_item: careItemValue(task.careItem),
+        has_reason: yesNo(Boolean(reason)),
+      });
+      setSkipping(null);
+    },
     onError: (error) => toast(getErrorMessage(error, "건너뛰지 못했어요.")),
     onSettled: refresh,
   });
@@ -108,7 +132,11 @@ export function useTaskActions({
   });
 
   const cancelRecord = useMutation({
-    mutationFn: (recordId: string) => recordsApi.remove(recordId),
+    mutationFn: ({ recordId }: { recordId: string; task: Task }) => recordsApi.remove(recordId),
+    // 건너뛰기 취소는 완료를 되돌린 것이 아니다
+    onSuccess: (_, { task }) => {
+      if (task.state === "done") trackUndo(task, "menu");
+    },
     onError: (error) => toast(getErrorMessage(error, "되돌리지 못했어요.")),
     onSettled: refresh,
   });
@@ -131,7 +159,7 @@ export function useTaskActions({
         {
           label: "완료 취소",
           icon: "undo",
-          onSelect: () => task.record && cancelRecord.mutate(task.record.id),
+          onSelect: () => task.record && cancelRecord.mutate({ recordId: task.record.id, task }),
         },
       ];
     }
@@ -140,7 +168,7 @@ export function useTaskActions({
         {
           label: "건너뛰기 취소",
           icon: "undo",
-          onSelect: () => task.record && cancelRecord.mutate(task.record.id),
+          onSelect: () => task.record && cancelRecord.mutate({ recordId: task.record.id, task }),
         },
         { label: "수정하기", icon: "edit", onSelect: () => onEditRoutine(task) },
       ];

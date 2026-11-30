@@ -13,6 +13,7 @@ import {
   expiredGaCookies,
   RESET_KEY,
 } from "@/shared/lib/gtag";
+import { campaignOf } from "@/shared/lib/utm";
 
 /** 사생활 보호 모드 등에서는 읽기만 해도 예외가 난다 */
 function usableLocalStorage() {
@@ -52,6 +53,7 @@ export function startAnalytics(measurementId: string) {
         origin: window.location.origin,
         referrer: cleanReferrer(document.referrer, window.location.hostname),
         appEnv: appEnvOf(env.apiBaseUrl),
+        campaign: campaignOf(window.location.search),
         gtag: browserGtag,
         storage,
       }),

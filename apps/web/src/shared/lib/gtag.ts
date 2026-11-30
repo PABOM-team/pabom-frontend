@@ -1,4 +1,5 @@
 import type { AnalyticsTransport, Screen } from "@pabom/core/analytics/analytics";
+import type { Campaign } from "./utm";
 
 declare global {
   interface Window {
@@ -22,6 +23,8 @@ type GtagOptions = {
   referrer: string;
   /** dev 는 개발자 트래픽으로 표시해 운영 숫자에서 뺀다 */
   appEnv: "prod" | "dev";
+  /** 어느 캠페인 링크로 들어왔는지 (UTM) */
+  campaign: Campaign;
   gtag: (...args: unknown[]) => void;
   storage: Pick<Storage, "setItem"> | undefined;
 };
@@ -39,6 +42,7 @@ export function createGtagTransport({
   origin,
   referrer,
   appEnv,
+  campaign,
   gtag,
   storage,
 }: GtagOptions): AnalyticsTransport {
@@ -59,6 +63,7 @@ export function createGtagTransport({
     send_page_view: false,
     allow_google_signals: false,
     allow_ad_personalization_signals: false,
+    ...campaign,
     // false 로 넣어도 디버그로 보므로 운영에서는 키를 뺀다
     ...(appEnv === "dev" ? { debug_mode: true } : {}),
   });

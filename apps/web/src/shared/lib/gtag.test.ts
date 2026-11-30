@@ -15,6 +15,7 @@ const make = (over: Partial<Parameters<typeof createGtagTransport>[0]> = {}) => 
     origin: "https://pabom.app",
     referrer: "",
     appEnv: "prod",
+    campaign: {},
     gtag,
     storage,
     ...over,
@@ -42,6 +43,18 @@ describe("createGtagTransport", () => {
         allow_ad_personalization_signals: false,
       },
     ]);
+  });
+
+  it("유입 캠페인은 주소가 아니라 config 로 넘긴다", () => {
+    const { gtag } = make({ campaign: { campaign_source: "instagram", campaign_medium: "cpc" } });
+    expect(gtag.mock.calls[2]![2]).toEqual({
+      send_page_view: false,
+      allow_google_signals: false,
+      allow_ad_personalization_signals: false,
+      campaign_source: "instagram",
+      campaign_medium: "cpc",
+    });
+    expect(JSON.stringify(gtag.mock.calls[1])).not.toContain("instagram");
   });
 
   it("debug_mode 는 dev 에서만 있고 prod 에는 키도 없다", () => {

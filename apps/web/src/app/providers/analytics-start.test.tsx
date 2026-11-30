@@ -26,6 +26,7 @@ const deploy = (measurementId: string | undefined, apiBaseUrl: string) => {
 
 beforeEach(() => {
   delete window.dataLayer;
+  window.history.replaceState(null, "", "/");
   localStorage.clear();
 });
 afterEach(() => {
@@ -62,6 +63,30 @@ it("어디서 왔는지는 사이트까지만 보낸다", async () => {
   deploy("G-PROD", "https://api.pabom.app");
   await import("./analytics");
   expect(commands()[1]![1]).toMatchObject({ page_referrer: "https://www.naver.com/" });
+  expect(JSON.stringify(commands())).not.toContain("SECRET");
+});
+
+it("들어온 주소의 UTM 만 넘기고 나머지 값은 나가지 않는다", async () => {
+  window.history.replaceState(
+    null,
+    "",
+    "/home?utm_source=instagram&utm_campaign=spring&memo=SECRET1&utm_term=me@SECRET2.com",
+  );
+  deploy("G-PROD", "https://api.pabom.app");
+  await import("./analytics");
+  expect(commands()[2]![2]).toMatchObject({
+    campaign_source: "instagram",
+    campaign_name: "spring",
+  });
+  ["SECRET1", "SECRET2", "utm_"].forEach((leak) =>
+    expect(JSON.stringify(commands())).not.toContain(leak),
+  );
+});
+
+it("로그인 콜백으로 열려도 code·state 는 넘기지 않는다", async () => {
+  window.history.replaceState(null, "", "/auth/callback/kakao?code=SECRET1&state=SECRET2");
+  deploy("G-PROD", "https://api.pabom.app");
+  await import("./analytics");
   expect(JSON.stringify(commands())).not.toContain("SECRET");
 });
 

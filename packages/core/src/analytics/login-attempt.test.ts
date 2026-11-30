@@ -12,7 +12,9 @@ function memoryStorage() {
 }
 
 let log: Sent[] = [];
-const sent = () => log.map(([name, { app_env: _, ...params }]) => [name, params]);
+const withoutEnv = (params: Sent[1]) =>
+  Object.fromEntries(Object.entries(params).filter(([key]) => key !== "app_env"));
+const sent = () => log.map(([name, params]) => [name, withoutEnv(params)]);
 const names = () => log.map(([name]) => name);
 
 /** 새로 연 페이지처럼 모듈을 처음부터 불러온다 */

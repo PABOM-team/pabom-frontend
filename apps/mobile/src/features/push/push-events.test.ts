@@ -23,15 +23,23 @@ afterEach(() => void vi.resetModules());
 
 it("같은 알림이 두 길로 와도 한 번만 연 것으로 센다", async () => {
   const { trackPushOpen } = await openApp();
-  trackPushOpen("n1");
-  trackPushOpen("n1");
-  trackPushOpen("n2");
+  trackPushOpen("n1", 1000);
+  trackPushOpen("n1", 1000);
+  trackPushOpen("n2", 1000);
+  expect(names()).toEqual(["push_open", "push_open"]);
+});
+
+it("서버가 같은 tag 를 다시 써도 다른 날 온 알림은 따로 센다", async () => {
+  const { trackPushOpen } = await openApp();
+  trackPushOpen("care", 1000);
+  trackPushOpen("care", 1000);
+  trackPushOpen("care", 2000);
   expect(names()).toEqual(["push_open", "push_open"]);
 });
 
 it("알림 ID 는 나가지 않는다", async () => {
   const { trackPushOpen } = await openApp();
-  trackPushOpen("secret-id");
+  trackPushOpen("secret-id", 1000);
   expect(log).toHaveLength(1);
   expect(JSON.stringify(log)).not.toContain("secret-id");
 });

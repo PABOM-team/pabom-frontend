@@ -122,10 +122,19 @@ describe("cancelSoon (앱의 인증 창이 닫혔다)", () => {
     const loginAttempt = await openPage();
     loginAttempt.start("kakao");
     loginAttempt.cancelSoon("kakao");
-    loginAttempt.hold();
-    loginAttempt.fail("kakao", "error");
+    const held = loginAttempt.hold();
+    loginAttempt.fail("kakao", "error", held);
     vi.advanceTimersByTime(10_000);
     expect(names()).toEqual(["login_start", "login_fail"]);
+  });
+
+  it("결과를 확인하는 중에 첫 화면이 다시 보여도 취소가 아니다", async () => {
+    const loginAttempt = await openPage();
+    loginAttempt.start("kakao");
+    loginAttempt.hold();
+    loginAttempt.abandon();
+    loginAttempt.success("kakao", "member");
+    expect(names()).toEqual(["login_start", "login"]);
   });
 
   it("그사이 성공하면 취소가 아니고, 성공 뒤의 실패·취소도 없다", async () => {
@@ -139,13 +148,18 @@ describe("cancelSoon (앱의 인증 창이 닫혔다)", () => {
     expect(names()).toEqual(["login_start", "login"]);
   });
 
-  it("그사이 다시 시작하면 앞 시도의 취소가 새 시도를 닫지 않는다", async () => {
+  it("기다리는 사이 다시 시작하면 앞 시도의 취소를 먼저 남긴다", async () => {
     const loginAttempt = await openPage();
     loginAttempt.start("kakao");
     loginAttempt.cancelSoon("kakao");
+    vi.advanceTimersByTime(2000);
     loginAttempt.start("google");
     vi.advanceTimersByTime(10_000);
-    expect(names()).toEqual(["login_start", "login_start"]);
+    expect(sent()).toEqual([
+      ["login_start", { method: "kakao" }],
+      ["login_fail", { method: "kakao", reason: "cancelled" }],
+      ["login_start", { method: "google" }],
+    ]);
   });
 
   it("결과 처리 중이던 앞 시도가 새 시도의 취소를 막지 않는다", async () => {
@@ -164,6 +178,65 @@ describe("cancelSoon (앱의 인증 창이 닫혔다)", () => {
     loginAttempt.hold();
     vi.advanceTimersByTime(10_000);
     expect(names()).toEqual([]);
+  });
+});
+
+describe("같은 결과를 두 곳이 확인할 때 (Android 브라우저 로그인)", () => {
+  it("먼저 끝난 실패는 기다렸다가, 다른 쪽이 성공하면 버린다", async () => {
+    const loginAttempt = await openPage();
+    loginAttempt.start("kakao");
+    const first = loginAttempt.hold();
+    loginAttempt.hold();
+    loginAttempt.fail("kakao", "error", first);
+    expect(names()).toEqual(["login_start"]);
+    loginAttempt.success("kakao", "member");
+    expect(names()).toEqual(["login_start", "login"]);
+  });
+
+  it("성공이 먼저 끝나면 뒤의 실패는 버린다", async () => {
+    const loginAttempt = await openPage();
+    loginAttempt.start("kakao");
+    loginAttempt.hold();
+    const second = loginAttempt.hold();
+    loginAttempt.success("kakao", "member");
+    loginAttempt.fail("kakao", "error", second);
+    expect(names()).toEqual(["login_start", "login"]);
+  });
+
+  it("둘 다 실패하면 먼저 온 실패 하나다", async () => {
+    const loginAttempt = await openPage();
+    loginAttempt.start("kakao");
+    const first = loginAttempt.hold();
+    const second = loginAttempt.hold();
+    loginAttempt.fail("kakao", "error", first);
+    loginAttempt.fail("kakao", "cancelled", second);
+    expect(sent().slice(1)).toEqual([["login_fail", { method: "kakao", reason: "error" }]]);
+  });
+
+  it("앞 시도의 늦은 실패가 새 시도를 닫지 않는다", async () => {
+    const loginAttempt = await openPage();
+    loginAttempt.start("kakao");
+    const old = loginAttempt.hold();
+    loginAttempt.start("google");
+    loginAttempt.fail("kakao", "error", old);
+    const current = loginAttempt.hold();
+    loginAttempt.fail("google", "no_state", current);
+    expect(sent()).toEqual([
+      ["login_start", { method: "kakao" }],
+      ["login_start", { method: "google" }],
+      ["login_fail", { method: "google", reason: "no_state" }],
+    ]);
+  });
+
+  it("다음 시도는 앞 시도에서 미뤄 둔 실패를 물려받지 않는다", async () => {
+    const loginAttempt = await openPage();
+    loginAttempt.start("kakao");
+    const first = loginAttempt.hold();
+    loginAttempt.hold();
+    loginAttempt.fail("kakao", "error", first);
+    loginAttempt.start("google");
+    loginAttempt.fail("google", "cancelled", loginAttempt.hold());
+    expect(sent().at(-1)).toEqual(["login_fail", { method: "google", reason: "cancelled" }]);
   });
 });
 

@@ -105,7 +105,11 @@ const withGoogleSignInSpm = (config: ExpoConfig) =>
   }));
 
 /** 광고를 하지 않으니 광고 ID 를 읽지 않는다. Firebase 가 넣는 권한을 뺀다 */
-const AD_ID_PERMISSION = "com.google.android.gms.permission.AD_ID";
+const AD_PERMISSIONS = [
+  "com.google.android.gms.permission.AD_ID",
+  "android.permission.ACCESS_ADSERVICES_AD_ID",
+  "android.permission.ACCESS_ADSERVICES_ATTRIBUTION",
+];
 
 const variantConfig = (base: ExpoConfig): ExpoConfig =>
   IS_DEV_APP
@@ -138,8 +142,10 @@ const iosGoogleServicesFile = process.env.GOOGLE_SERVICE_INFO_PLIST;
  * - analytics 플러그인은 파일이 필요 없고, 빼면 광고 ID(IDFA)를 쓰는 SDK 가 연결돼서 늘 넣는다
  * - app 플러그인은 파일이 없으면 빌드를 멈추고 두 플랫폼이 한 묶음이라, 두 파일이 다 있을 때만 넣는다
  */
+const firebaseReady = Boolean(googleServicesFile && iosGoogleServicesFile);
+
 const firebasePlugins: NonNullable<ExpoConfig["plugins"]> = [
-  ...(googleServicesFile && iosGoogleServicesFile ? ["@react-native-firebase/app"] : []),
+  ...(firebaseReady ? ["@react-native-firebase/app"] : []),
   ["@react-native-firebase/analytics", { ios: { withoutAdIdSupport: true } }],
 ];
 
@@ -147,13 +153,14 @@ const appConfig = ({ config }: ConfigContext): ExpoConfig => {
   const base = variantConfig(config as ExpoConfig);
   const withPlugins: ExpoConfig = {
     ...base,
+    extra: { ...base.extra, firebaseReady },
     ios: iosGoogleServicesFile
       ? { ...base.ios, googleServicesFile: iosGoogleServicesFile }
       : base.ios,
     android: {
       ...base.android,
       ...(googleServicesFile ? { googleServicesFile } : {}),
-      blockedPermissions: [...(base.android?.blockedPermissions ?? []), AD_ID_PERMISSION],
+      blockedPermissions: [...(base.android?.blockedPermissions ?? []), ...AD_PERMISSIONS],
     },
     plugins: [...(base.plugins ?? []), ...socialLoginPlugins, ...firebasePlugins],
   };

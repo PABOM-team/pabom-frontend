@@ -60,6 +60,8 @@ export function LoginButtons({
       const result = await WebBrowser.openAuthSessionAsync(authorizationUrl, redirectUrl);
       // 브라우저를 닫거나 뒤로 가면 아무 일도 없던 것처럼 첫 화면에 머문다
       if (result.type === "success") await completeLogin(provider, parseLoginCallback(result.url));
+      // iOS 의 cancel 은 사용자가 창을 닫은 것이고, Android 의 dismiss 는 성공했을 때도 먼저 올 수 있다
+      else if (result.type === "cancel") loginAttempt.fail(provider, "cancelled");
       else loginAttempt.cancelSoon(provider);
     },
     onError: (error, provider) => {

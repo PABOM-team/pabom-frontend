@@ -118,6 +118,23 @@ describe("브라우저 로그인", () => {
     expect(sent()).toEqual([{ name: "login", method: "kakao", result: "member" }]);
   });
 
+  it("먼저 실패한 쪽이 있어도 다른 쪽이 성공하면 login 하나다 (Android)", async () => {
+    vi.useFakeTimers();
+    const { completeLogin, authApi } = await startLogin();
+    vi.spyOn(authApi, "callback")
+      .mockImplementationOnce(
+        () => new Promise((resolve) => setTimeout(() => resolve(member), 2000)),
+      )
+      .mockRejectedValue(new Error("이미 쓴 코드"));
+    const both = Promise.all([
+      completeLogin("kakao", { code: "C", state: "S" }),
+      completeLogin("kakao", { code: "C", state: "S" }),
+    ]);
+    await vi.advanceTimersByTimeAsync(2000);
+    await both;
+    expect(sent()).toEqual([{ name: "login", method: "kakao", result: "member" }]);
+  });
+
   it("code·state·회원 번호·닉네임은 나가지 않는다", async () => {
     const { completeLogin, authApi } = await startLogin();
     vi.spyOn(authApi, "callback").mockResolvedValue({
@@ -146,6 +163,21 @@ describe("SDK 로그인", () => {
     mocks.socialToken.mockRejectedValue(new mocks.LoginCancelled());
     await loginWithSdk("kakao");
     expect(sent()).toEqual([{ name: "login_fail", method: "kakao", reason: "cancelled" }]);
+  });
+
+  it("앞 로그인의 늦은 실패가 새로 시작한 로그인을 닫지 않는다", async () => {
+    const { loginWithSdk, loginAttempt } = await startLogin();
+    const late: { reject: (error: Error) => void } = { reject: () => undefined };
+    mocks.socialToken.mockReturnValue(
+      new Promise((_, reject) => {
+        late.reject = reject;
+      }),
+    );
+    const first = loginWithSdk("kakao");
+    loginAttempt.start("google");
+    late.reject(new mocks.LoginCancelled());
+    await first;
+    expect(sent().map(({ name }) => name)).toEqual(["login_start"]);
   });
 
   it("그 밖의 실패는 error", async () => {

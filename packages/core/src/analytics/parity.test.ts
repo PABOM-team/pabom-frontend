@@ -25,7 +25,7 @@ const CALLS: Record<EventName, { call: string; mobileOnly?: true }> = {
   task_postpone: { call: 'track("task_postpone"' },
   record_add: { call: 'track("record_add"' },
   push_permission_result: { call: "trackPushPermission(next", mobileOnly: true },
-  push_open: { call: "trackPushOpen(response", mobileOnly: true },
+  push_open: { call: "trackPushOpen(notification.", mobileOnly: true },
 };
 
 const root = join(import.meta.dirname, "../../../../apps");
@@ -46,4 +46,25 @@ describe.each(APPS)("%s", (app) => {
     "%s 를 보낸다",
     (_, { call }) => expect(source.includes(call), call).toBe(true),
   );
+});
+
+/** 이벤트 이름이 없어 위에서 못 잡지만, 빠지면 숫자가 틀리거나 꺼짐이 깨지는 연결 */
+const WIRING: Record<(typeof APPS)[number], readonly string[]> = {
+  web: ["loginAttempt.abandon(", "trackScreen(pathname)", "resetAnalytics()", "<Analytics />"],
+  mobile: [
+    "loginAttempt.abandon(",
+    "loginAttempt.cancelSoon(provider)",
+    "loginAttempt.hold()",
+    "trackScreen(pathname)",
+    "<ScreenTracker />",
+    "resetAnalytics();",
+    "enabled: env.analyticsEnabled && Constants.expoConfig?.extra?.firebaseReady === true",
+    'requestPushPermission("register")',
+    'requestPushPermission("settings")',
+  ],
+};
+
+describe.each(APPS)("%s 연결", (app) => {
+  const source = sourceOf(app);
+  it.each(WIRING[app])("%s", (call) => expect(source.includes(call), call).toBe(true));
 });

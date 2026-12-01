@@ -9,10 +9,14 @@ export type PushPermissionEntry = Extract<
 
 const opened = new Set<string>();
 
-/** 앱을 켠 알림은 '마지막 응답'과 '수신 이벤트' 두 길로 올 수 있어 알림마다 한 번만 센다. ID 는 보내지 않는다 */
-export function trackPushOpen(notificationId: string) {
-  if (opened.has(notificationId)) return;
-  opened.add(notificationId);
+/**
+ * 앱을 켠 알림은 '마지막 응답'과 '수신 이벤트' 두 길로 올 수 있어 알림마다 한 번만 센다. ID 는 보내지 않는다.
+ * Android 의 ID 는 서버가 정한 tag 일 수 있어 여러 알림이 같은 값을 쓰기도 한다. 온 시각을 함께 본다
+ */
+export function trackPushOpen(notificationId: string, receivedAt: number) {
+  const key = `${notificationId}@${receivedAt}`;
+  if (opened.has(key)) return;
+  opened.add(key);
   track("push_open", {});
 }
 

@@ -28,7 +28,8 @@ export function useNotificationTapRedirect() {
 
     const redirect = (response: Notifications.NotificationResponse) => {
       if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
-      trackPushOpen(response.notification.request.identifier);
+      const { notification } = response;
+      trackPushOpen(notification.request.identifier, notification.date);
       const url = notificationTarget(response.notification.request.content.data);
       if (url) router.push(url as Parameters<typeof router.push>[0]);
       // 다시 그려질 때 같은 알림으로 또 이동하지 않게 지운다

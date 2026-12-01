@@ -82,18 +82,18 @@ function finishLogin(provider: AuthProvider, login: Awaited<ReturnType<typeof au
  * 취소하면 첫 화면으로 그냥 돌아가고, 실패하면 오류 토스트(C3-4)와 함께 첫 화면으로
  */
 export async function completeLogin(provider: AuthProvider, params: LoginCallbackParams) {
-  loginAttempt.hold();
+  const held = loginAttempt.hold();
   if (params.error || !params.code) {
     // 동의 화면에서 취소(access_denied)는 조용히, 백엔드 오류는 문구를 보여 주고 첫 화면으로
     const failed = Boolean(params.error) && params.error !== "access_denied";
-    loginAttempt.fail(provider, failed ? "error" : "cancelled");
+    loginAttempt.fail(provider, failed ? "error" : "cancelled", held);
     if (failed) toast(params.message ?? FAILED);
     router.replace("/welcome");
     return;
   }
   if (!params.state) {
     // 인가 코드는 있는데 state가 없으면 백엔드가 CSRF 검사를 못 하니 부르지 않는다
-    loginAttempt.fail(provider, "no_state");
+    loginAttempt.fail(provider, "no_state", held);
     toast(FAILED);
     router.replace("/welcome");
     return;
@@ -104,7 +104,7 @@ export async function completeLogin(provider: AuthProvider, params: LoginCallbac
       await authApi.callback(provider, { code: params.code, state: params.state }),
     );
   } catch (error) {
-    loginAttempt.fail(provider, "error");
+    loginAttempt.fail(provider, "error", held);
     console.error("[auth] 로그인 콜백 실패", error);
     toast(getErrorMessage(error, FAILED));
     router.replace("/welcome");
@@ -116,11 +116,12 @@ export async function completeLogin(provider: AuthProvider, params: LoginCallbac
  * 카카오톡이 깔려 있으면 카카오톡에서 동의 한 번으로 끝난다. 취소하면 첫 화면에 그대로 머문다
  */
 export async function loginWithSdk(provider: AuthProvider) {
+  const held = loginAttempt.hold();
   try {
     finishLogin(provider, await authApi.tokenLogin(provider, await socialToken(provider)));
   } catch (error) {
     const cancelled = error instanceof LoginCancelled;
-    loginAttempt.fail(provider, cancelled ? "cancelled" : "error");
+    loginAttempt.fail(provider, cancelled ? "cancelled" : "error", held);
     if (cancelled) return;
     console.error("[auth] SDK 로그인 실패", error);
     toast(getErrorMessage(error, FAILED));

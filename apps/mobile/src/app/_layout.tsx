@@ -1,4 +1,5 @@
 import { QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
+import Constants from "expo-constants";
 import { useFonts } from "expo-font";
 import { Stack, router, usePathname } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -37,7 +38,8 @@ configureSessionStorage(createSessionStorage());
 // 위에서 import 하면 네이티브 모듈이 없는 개발 앱(예전 빌드)이 켜지지 않아 여기서 불러온다
 if (Platform.OS !== "web") {
   startAnalytics({
-    enabled: env.analyticsEnabled,
+    // Android 는 google-services.json 하나만 있어도 Firebase 가 켜져, 두 파일이 다 있는 빌드인지 따로 본다
+    enabled: env.analyticsEnabled && Constants.expoConfig?.extra?.firebaseReady === true,
     appEnv: appEnvOf(env.apiBaseUrl),
     load: () =>
       ({

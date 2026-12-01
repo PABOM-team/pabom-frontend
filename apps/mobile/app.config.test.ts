@@ -1,6 +1,7 @@
 import type { ExpoConfig } from "expo/config";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import appJson from "./app.json";
+import firebaseJson from "./firebase.json";
 
 const KEYS = [
   "APP_VARIANT",
@@ -70,6 +71,9 @@ describe("Firebase 설정 파일", () => {
       expect(Boolean(entry(config, "@react-native-firebase/app"))).toBe(expected);
       expect(config.android?.googleServicesFile).toBe(env.GOOGLE_SERVICES_JSON);
       expect(config.ios?.googleServicesFile).toBe(env.GOOGLE_SERVICE_INFO_PLIST);
+      // Android 는 파일 하나만 있어도 Firebase 가 켜진다. 앱이 두 파일이 다 있는지 알고 판단한다
+      expect(config.extra?.firebaseReady).toBe(expected);
+      expect(config.extra?.eas).toEqual(appJson.expo.extra.eas);
     },
   );
 });
@@ -102,8 +106,13 @@ describe("늘 들어가는 설정", () => {
           },
         },
       ]);
-      expect(config.android?.blockedPermissions).toContain(
-        "com.google.android.gms.permission.AD_ID",
+      // Firebase 가 넣는 광고 식별용 권한 세 가지 (play-services-measurement-api 매니페스트)
+      expect(config.android?.blockedPermissions).toEqual(
+        expect.arrayContaining([
+          "com.google.android.gms.permission.AD_ID",
+          "android.permission.ACCESS_ADSERVICES_AD_ID",
+          "android.permission.ACCESS_ADSERVICES_ATTRIBUTION",
+        ]),
       );
     },
   );
@@ -115,8 +124,34 @@ describe("늘 들어가는 설정", () => {
     expect(dev.android?.package).toBe("app.pabom.mobile.dev");
   });
 
-  it("Podfile 을 고치는 단계가 붙는다", async () => {
-    const config = (await load()) as ExpoConfig & { mods?: { ios?: { podfile?: unknown } } };
-    expect(config.mods?.ios?.podfile).toBeTypeOf("function");
+  it.each([
+    ["구글 키가 없는 앱", {}],
+    ["구글 키가 있는 앱", { EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: "1-a.apps.googleusercontent.com" }],
+  ] as [string, Record<string, string>][])(
+    "%s 의 Podfile 에 SPM 설정이 들어간다",
+    async (_, env) => {
+      type PodfileMod = (config: unknown) => Promise<{ modResults: { contents: string } }>;
+      const config = (await load(env)) as ExpoConfig & { mods: { ios: { podfile: PodfileMod } } };
+      const { modResults } = await config.mods.ios.podfile({
+        ...config,
+        modRequest: {},
+        modResults: { contents: "prepare_react_native_project!\n\ntarget 'pabom' do\nend\n" },
+      });
+      expect(modResults.contents).toContain("$RNGoogleSigninDependencyManager = 'spm'");
+    },
+  );
+
+  it("firebase.json 은 자동 수집·자동 화면·광고를 모두 끈다", () => {
+    expect(firebaseJson).toEqual({
+      "react-native": {
+        analytics_auto_collection_enabled: false,
+        google_analytics_automatic_screen_reporting_enabled: false,
+        google_analytics_adid_collection_enabled: false,
+        google_analytics_registration_with_ad_network_enabled: false,
+        analytics_default_allow_ad_storage: false,
+        analytics_default_allow_ad_user_data: false,
+        analytics_default_allow_ad_personalization_signals: false,
+      },
+    });
   });
 });

@@ -18,9 +18,15 @@ let memory: Attempt | null = null;
 /** 마지막 쓰기가 막혔는지. 그때 저장소에 남은 값은 낡은 것이다 */
 let writeBlocked = false;
 /** 앱에서 인증 창이 닫혀 취소를 기다리는 중 */
-let pendingCancel: ReturnType<typeof setTimeout> | undefined;
-/** 로그인 결과를 백엔드에 확인하는 중 */
-let settling = false;
+let pendingCancel: { method: LoginMethod; timer: ReturnType<typeof setTimeout> } | null = null;
+/** 몇 번째 시도인지. 앞 시도의 늦은 결과가 새 시도를 닫지 않게 한다 */
+let sequence = 0;
+/** 결과를 백엔드에 확인하는 중인 곳의 수 */
+let holding = 0;
+/** 다른 쪽이 아직 확인 중이라 미뤄 둔 실패 */
+let deferred: Failure | null = null;
+
+type Failure = { method: LoginMethod; reason: "cancelled" | "no_state" | "error" };
 
 /**
  * 웹은 카카오·구글에 다녀오는 동안 페이지가 바뀌어 sessionStorage 로 잇는다.
@@ -48,9 +54,15 @@ function write(attempt: Attempt) {
   }
 }
 
-function settle() {
-  clearTimeout(pendingCancel);
-  settling = false;
+function clearPendingCancel() {
+  clearTimeout(pendingCancel?.timer);
+  pendingCancel = null;
+}
+
+function close({ method, reason }: Failure) {
+  if (read()?.state !== "open") return;
+  write({ method, state: "failed" });
+  track("login_fail", { method, reason });
 }
 
 /**
@@ -59,7 +71,13 @@ function settle() {
  */
 export const loginAttempt = {
   start(method: LoginMethod) {
-    settle();
+    // 기다리던 취소가 있는데 다시 시작했다면 앞 시도는 그만둔 것이다
+    const abandoned = pendingCancel?.method;
+    clearPendingCancel();
+    if (abandoned) close({ method: abandoned, reason: "cancelled" });
+    sequence += 1;
+    holding = 0;
+    deferred = null;
     write({ method, state: "open" });
     track("login_start", { method });
   },
@@ -68,34 +86,48 @@ export const loginAttempt = {
     method: LoginMethod,
     result: Extract<EventParams<"login">["result"], "needs_agreement" | "member">,
   ) {
-    settle();
+    clearPendingCancel();
+    deferred = null;
     if (read()?.state === "done") return;
     write({ method, state: "done" });
     track("login", { method, result });
   },
-  fail(method: LoginMethod, reason: "cancelled" | "no_state" | "error") {
-    settle();
-    if (read()?.state !== "open") return;
-    write({ method, state: "failed" });
-    track("login_fail", { method, reason });
+  /**
+   * held 는 hold 가 준 번호. Android 브라우저 로그인은 버튼과 콜백 화면이 같은 결과를 둘 다 확인하고,
+   * 인가 코드를 한 번만 쓸 수 있어 진 쪽이 먼저 실패할 수 있다. 확인 중인 곳이 남아 있으면 실패를 미룬다
+   */
+  fail(method: LoginMethod, reason: Failure["reason"], held?: number) {
+    if (held === undefined) {
+      clearPendingCancel();
+      close({ method, reason });
+      return;
+    }
+    if (held !== sequence) return;
+    holding -= 1;
+    deferred ??= { method, reason };
+    if (holding > 0) return;
+    close(deferred);
+    deferred = null;
   },
-  /** 열린 시도를 두고 첫 화면이 다시 보였다. 사용자가 그만둔 것이다 */
+  /** 열린 시도를 두고 첫 화면이 다시 보였다. 확인 중인 결과가 없으면 사용자가 그만둔 것이다 */
   abandon() {
     const attempt = read();
-    if (attempt?.state === "open") this.fail(attempt.method, "cancelled");
+    if (attempt?.state === "open" && holding <= 0) this.fail(attempt.method, "cancelled");
   },
   /**
    * 앱의 인증 창이 결과 없이 닫혔다. Android 는 로그인에 성공해도 앱이 앞으로 오는 순간 닫혔다고 먼저 알릴 수 있어
    * 잠깐 기다렸다 센다. 이미 결과를 확인하는 중이면 취소가 아니다
    */
   cancelSoon(method: LoginMethod) {
-    clearTimeout(pendingCancel);
-    if (settling) return;
-    pendingCancel = setTimeout(() => this.fail(method, "cancelled"), CANCEL_GRACE_MS);
+    clearPendingCancel();
+    if (holding > 0) return;
+    const timer = setTimeout(() => this.fail(method, "cancelled"), CANCEL_GRACE_MS);
+    pendingCancel = { method, timer };
   },
-  /** 앱이 콜백 주소로 돌아와 결과를 확인하기 시작했다 */
+  /** 결과를 백엔드에 확인하기 시작했다. 돌려주는 번호를 fail 에 넘긴다 */
   hold() {
-    clearTimeout(pendingCancel);
-    settling = true;
+    clearPendingCancel();
+    holding += 1;
+    return sequence;
   },
 };

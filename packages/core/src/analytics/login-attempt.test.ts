@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Sent = [name: string, params: Record<string, string | number>];
 
@@ -55,16 +55,132 @@ it("결과가 두 번 오면 처음 것만 남는다", async () => {
   expect(names()).toEqual(["login_start", "login"]);
 });
 
-it("실패 뒤에 온 성공은 보내지 않는다", async () => {
+it("실패 뒤에 온 성공은 실제로 로그인된 것이라 남긴다", async () => {
   const loginAttempt = await openPage();
   loginAttempt.start("kakao");
   loginAttempt.fail("kakao", "error");
   loginAttempt.success("kakao", "member");
+  loginAttempt.success("kakao", "member");
   expect(sent()).toEqual([
     ["login_start", { method: "kakao" }],
     ["login_fail", { method: "kakao", reason: "error" }],
+    ["login", { method: "kakao", result: "member" }],
   ]);
 });
+
+it("실패한 시도의 두 번째 실패는 보내지 않는다", async () => {
+  const loginAttempt = await openPage();
+  loginAttempt.start("kakao");
+  loginAttempt.fail("kakao", "cancelled");
+  loginAttempt.fail("kakao", "error");
+  expect(names()).toEqual(["login_start", "login_fail"]);
+});
+
+it("뒤로 왔다가 앞으로 가서 로그인을 끝내도 login 이 남는다", async () => {
+  const welcome = await openPage();
+  welcome.start("kakao");
+  welcome.abandon();
+  (await openPage()).success("kakao", "needs_agreement");
+  expect(names()).toEqual(["login_start", "login_fail", "login"]);
+});
+
+describe("cancelSoon (앱의 인증 창이 닫혔다)", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it("3초 안에 아무 일도 없으면 취소다", async () => {
+    const loginAttempt = await openPage();
+    loginAttempt.start("kakao");
+    loginAttempt.cancelSoon("kakao");
+    vi.advanceTimersByTime(2999);
+    expect(names()).toEqual(["login_start"]);
+    vi.advanceTimersByTime(1);
+    expect(sent().at(-1)).toEqual(["login_fail", { method: "kakao", reason: "cancelled" }]);
+  });
+
+  it("그사이 결과 처리를 시작하면 취소가 아니다", async () => {
+    const loginAttempt = await openPage();
+    loginAttempt.start("kakao");
+    loginAttempt.cancelSoon("kakao");
+    loginAttempt.hold();
+    vi.advanceTimersByTime(10_000);
+    loginAttempt.success("kakao", "member");
+    expect(names()).toEqual(["login_start", "login"]);
+  });
+
+  it("결과 처리를 시작한 뒤에 온 닫힘도 취소가 아니다", async () => {
+    const loginAttempt = await openPage();
+    loginAttempt.start("kakao");
+    loginAttempt.hold();
+    loginAttempt.cancelSoon("kakao");
+    vi.advanceTimersByTime(10_000);
+    loginAttempt.success("kakao", "member");
+    expect(names()).toEqual(["login_start", "login"]);
+  });
+
+  it("결과 처리가 실패로 끝나면 실패 하나다", async () => {
+    const loginAttempt = await openPage();
+    loginAttempt.start("kakao");
+    loginAttempt.cancelSoon("kakao");
+    loginAttempt.hold();
+    loginAttempt.fail("kakao", "error");
+    vi.advanceTimersByTime(10_000);
+    expect(names()).toEqual(["login_start", "login_fail"]);
+  });
+
+  it("그사이 성공하면 취소가 아니고, 성공 뒤의 실패·취소도 없다", async () => {
+    const loginAttempt = await openPage();
+    loginAttempt.start("kakao");
+    loginAttempt.cancelSoon("kakao");
+    loginAttempt.success("kakao", "member");
+    loginAttempt.cancelSoon("kakao");
+    loginAttempt.fail("kakao", "error");
+    vi.advanceTimersByTime(10_000);
+    expect(names()).toEqual(["login_start", "login"]);
+  });
+
+  it("그사이 다시 시작하면 앞 시도의 취소가 새 시도를 닫지 않는다", async () => {
+    const loginAttempt = await openPage();
+    loginAttempt.start("kakao");
+    loginAttempt.cancelSoon("kakao");
+    loginAttempt.start("google");
+    vi.advanceTimersByTime(10_000);
+    expect(names()).toEqual(["login_start", "login_start"]);
+  });
+
+  it("결과 처리 중이던 앞 시도가 새 시도의 취소를 막지 않는다", async () => {
+    const loginAttempt = await openPage();
+    loginAttempt.start("kakao");
+    loginAttempt.hold();
+    loginAttempt.start("google");
+    loginAttempt.cancelSoon("google");
+    vi.advanceTimersByTime(3000);
+    expect(sent().at(-1)).toEqual(["login_fail", { method: "google", reason: "cancelled" }]);
+  });
+
+  it("시도가 없으면 보내지 않는다", async () => {
+    const loginAttempt = await openPage();
+    loginAttempt.cancelSoon("kakao");
+    loginAttempt.hold();
+    vi.advanceTimersByTime(10_000);
+    expect(names()).toEqual([]);
+  });
+});
+
+it("예전 모양으로 저장된 시도는 없는 것으로 본다", async () => {
+  sessionStorage.setItem("pabom-login-attempt", JSON.stringify({ method: "kakao", open: true }));
+  (await openPage()).abandon();
+  expect(names()).toEqual([]);
+});
+
+it.each(["null", "5", '{"state":"open"}', '{"method":"naver","state":"open"}', "[]"])(
+  "이상한 값 %s 은 시도가 없는 것으로 본다",
+  async (raw) => {
+    sessionStorage.setItem("pabom-login-attempt", raw);
+    (await openPage()).abandon();
+    expect(names()).toEqual([]);
+  },
+);
 
 it("열린 시도를 버리면 cancelled 하나", async () => {
   const loginAttempt = await openPage();
@@ -135,7 +251,7 @@ it("다른 문서에서 새로 시작한 로그인도 이어받는다", async ()
 });
 
 it("읽기는 되고 쓰기만 막히면 낡은 저장 값 대신 메모리를 쓴다", async () => {
-  const stale = JSON.stringify({ method: "kakao", open: false });
+  const stale = JSON.stringify({ method: "kakao", state: "done" });
   vi.stubGlobal("sessionStorage", {
     getItem: () => stale,
     setItem: () => {

@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import type { ConfigContext, ExpoConfig } from "expo/config";
-import { withDangerousMod, type ConfigPlugin } from "expo/config-plugins";
+import { withDangerousMod, withPodfile, type ConfigPlugin } from "expo/config-plugins";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -38,7 +38,11 @@ const socialLoginPlugins: PluginEntry[] = [
   // 카카오 SDK 는 카카오 저장소에서 받는다
   [
     "expo-build-properties",
-    { android: { extraMavenRepos: ["https://devrepo.kakao.com/nexus/content/groups/public/"] } },
+    {
+      // RNFirebase 27 은 SPM 전용이고 SPM 은 동적 프레임워크여야 한다
+      ios: { useFrameworks: "dynamic" },
+      android: { extraMavenRepos: ["https://devrepo.kakao.com/nexus/content/groups/public/"] },
+    },
   ],
 ];
 
@@ -76,6 +80,33 @@ const withKakaoSceneDelegate: ConfigPlugin = (config) =>
     },
   ]);
 
+const SPM_LINE = "$RNGoogleSigninDependencyManager = 'spm'";
+const PODFILE_TARGET = /^(target .*do)$/m;
+
+/**
+ * GoogleSignIn 을 SPM 으로 받게 한다. 구글 로그인 키가 없으면 그 플러그인이 빠져 이 설정도 빠지는데,
+ * 라이브러리는 그대로 연결돼 CocoaPods 와 SPM(Firebase)으로 같은 클래스가 두 벌 들어간다. 그래도 빌드는 조용히 성공한다
+ */
+export function addGoogleSignInSpm(podfile: string) {
+  if (podfile.includes(SPM_LINE)) return podfile;
+  if (!PODFILE_TARGET.test(podfile)) {
+    throw new Error("Podfile 에서 target 을 찾지 못해 GoogleSignIn SPM 설정을 넣을 수 없어요.");
+  }
+  return podfile.replace(PODFILE_TARGET, (target) => `${SPM_LINE}\n\n${target}`);
+}
+
+const withGoogleSignInSpm = (config: ExpoConfig) =>
+  withPodfile(config, (modConfig) => ({
+    ...modConfig,
+    modResults: {
+      ...modConfig.modResults,
+      contents: addGoogleSignInSpm(modConfig.modResults.contents),
+    },
+  }));
+
+/** 광고를 하지 않으니 광고 ID 를 읽지 않는다. Firebase 가 넣는 권한을 뺀다 */
+const AD_ID_PERMISSION = "com.google.android.gms.permission.AD_ID";
+
 const variantConfig = (base: ExpoConfig): ExpoConfig =>
   IS_DEV_APP
     ? {
@@ -99,14 +130,35 @@ const variantConfig = (base: ExpoConfig): ExpoConfig =>
  */
 const googleServicesFile = process.env.GOOGLE_SERVICES_JSON;
 
+/** iOS Firebase 설정 파일. 번들 ID 마다 다르다. EAS 환경 변수(파일 형식)에 프로필별 파일을 넣는다 */
+const iosGoogleServicesFile = process.env.GOOGLE_SERVICE_INFO_PLIST;
+
+/**
+ * 이용 통계(Firebase Analytics). 파일이 없어도 빌드되고 켜져야 한다.
+ * - analytics 플러그인은 파일이 필요 없고, 빼면 광고 ID(IDFA)를 쓰는 SDK 가 연결돼서 늘 넣는다
+ * - app 플러그인은 파일이 없으면 빌드를 멈추고 두 플랫폼이 한 묶음이라, 두 파일이 다 있을 때만 넣는다
+ */
+const firebasePlugins: NonNullable<ExpoConfig["plugins"]> = [
+  ...(googleServicesFile && iosGoogleServicesFile ? ["@react-native-firebase/app"] : []),
+  ["@react-native-firebase/analytics", { ios: { withoutAdIdSupport: true } }],
+];
+
 const appConfig = ({ config }: ConfigContext): ExpoConfig => {
   const base = variantConfig(config as ExpoConfig);
   const withPlugins: ExpoConfig = {
     ...base,
-    android: googleServicesFile ? { ...base.android, googleServicesFile } : base.android,
-    plugins: [...(base.plugins ?? []), ...socialLoginPlugins],
+    ios: iosGoogleServicesFile
+      ? { ...base.ios, googleServicesFile: iosGoogleServicesFile }
+      : base.ios,
+    android: {
+      ...base.android,
+      ...(googleServicesFile ? { googleServicesFile } : {}),
+      blockedPermissions: [...(base.android?.blockedPermissions ?? []), AD_ID_PERMISSION],
+    },
+    plugins: [...(base.plugins ?? []), ...socialLoginPlugins, ...firebasePlugins],
   };
-  return kakaoAppKey ? withKakaoSceneDelegate(withPlugins) : withPlugins;
+  const withSpm = withGoogleSignInSpm(withPlugins);
+  return kakaoAppKey ? withKakaoSceneDelegate(withSpm) : withSpm;
 };
 
 export default appConfig;

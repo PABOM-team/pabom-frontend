@@ -7,8 +7,11 @@ packages:
 nodeLinker: hoisted
 
 allowBuilds:
+  # 앱은 네이티브 Firebase SDK 를 쓴다. 딸려 오는 웹 SDK 의 설치 스크립트는 필요 없다
+  "@firebase/util": false
   esbuild: true
   msw: true
+  protobufjs: false
   sharp: false
   unrs-resolver: false
 

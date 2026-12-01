@@ -79,6 +79,7 @@ export function HomeScreen() {
   );
 
   const actions = useTaskActions({
+    source: "home",
     onEditRecord: setEditRecordId,
     onEditRoutine: (task) =>
       router.push({

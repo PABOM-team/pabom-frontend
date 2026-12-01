@@ -1,6 +1,7 @@
 import Constants from "expo-constants";
 import * as Linking from "expo-linking";
 import { router } from "expo-router";
+import { loginAttempt } from "@pabom/core/analytics/login-attempt";
 import { authApi } from "@pabom/core/api/endpoints";
 import { getErrorMessage } from "@pabom/core/api/errors";
 import { getQueryClient } from "@pabom/core/api/query-client";
@@ -65,7 +66,9 @@ const FAILED = "로그인하지 못했어요. 다시 시도해 주세요.";
 function finishLogin(provider: AuthProvider, login: Awaited<ReturnType<typeof authApi.callback>>) {
   const next = takeLoginNext();
   getQueryClient().clear();
-  if (applyLoginResult(login, provider) === "agreements") {
+  const destination = applyLoginResult(login, provider);
+  loginAttempt.success(provider, destination === "agreements" ? "needs_agreement" : "member");
+  if (destination === "agreements") {
     router.replace(next ? { pathname: "/agreements", params: { next } } : "/agreements");
   } else {
     router.replace((next as "/home") ?? "/home");
@@ -79,14 +82,18 @@ function finishLogin(provider: AuthProvider, login: Awaited<ReturnType<typeof au
  * 취소하면 첫 화면으로 그냥 돌아가고, 실패하면 오류 토스트(C3-4)와 함께 첫 화면으로
  */
 export async function completeLogin(provider: AuthProvider, params: LoginCallbackParams) {
+  loginAttempt.hold();
   if (params.error || !params.code) {
     // 동의 화면에서 취소(access_denied)는 조용히, 백엔드 오류는 문구를 보여 주고 첫 화면으로
-    if (params.error && params.error !== "access_denied") toast(params.message ?? FAILED);
+    const failed = Boolean(params.error) && params.error !== "access_denied";
+    loginAttempt.fail(provider, failed ? "error" : "cancelled");
+    if (failed) toast(params.message ?? FAILED);
     router.replace("/welcome");
     return;
   }
   if (!params.state) {
     // 인가 코드는 있는데 state가 없으면 백엔드가 CSRF 검사를 못 하니 부르지 않는다
+    loginAttempt.fail(provider, "no_state");
     toast(FAILED);
     router.replace("/welcome");
     return;
@@ -97,6 +104,7 @@ export async function completeLogin(provider: AuthProvider, params: LoginCallbac
       await authApi.callback(provider, { code: params.code, state: params.state }),
     );
   } catch (error) {
+    loginAttempt.fail(provider, "error");
     console.error("[auth] 로그인 콜백 실패", error);
     toast(getErrorMessage(error, FAILED));
     router.replace("/welcome");
@@ -111,7 +119,9 @@ export async function loginWithSdk(provider: AuthProvider) {
   try {
     finishLogin(provider, await authApi.tokenLogin(provider, await socialToken(provider)));
   } catch (error) {
-    if (error instanceof LoginCancelled) return;
+    const cancelled = error instanceof LoginCancelled;
+    loginAttempt.fail(provider, cancelled ? "cancelled" : "error");
+    if (cancelled) return;
     console.error("[auth] SDK 로그인 실패", error);
     toast(getErrorMessage(error, FAILED));
   }

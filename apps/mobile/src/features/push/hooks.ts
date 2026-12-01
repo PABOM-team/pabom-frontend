@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 import { notificationTarget } from "@pabom/core/domain/notification";
 import { getPushPermission, syncPushToken, type PushPermission } from "./push";
+import { trackPushOpen } from "./push-events";
 
 /**
  * 로그인한 화면 묶음에서 한 번 부른다. 권한이 있으면 토큰을 서버에 맞춰 두고,
@@ -27,6 +28,7 @@ export function useNotificationTapRedirect() {
 
     const redirect = (response: Notifications.NotificationResponse) => {
       if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+      trackPushOpen(response.notification.request.identifier);
       const url = notificationTarget(response.notification.request.content.data);
       if (url) router.push(url as Parameters<typeof router.push>[0]);
       // 다시 그려질 때 같은 알림으로 또 이동하지 않게 지운다

@@ -1,11 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Image, Pressable, StyleSheet, View } from "react-native";
 import { speciesQueries } from "@/entities/species";
+import { createRegisterTracker } from "@pabom/core/analytics/register-tracker";
+import { failReason, yesNo } from "@pabom/core/analytics/values";
 import { newRequestId } from "@pabom/core/api/adapters";
 import { petsApi, recordsApi } from "@pabom/core/api/endpoints";
-import { getErrorMessage, getFieldErrors } from "@pabom/core/api/errors";
+import {
+  getApiError,
+  getErrorMessage,
+  getFieldErrors,
+  isOfflineError,
+} from "@pabom/core/api/errors";
 import { invalidateCareData } from "@pabom/core/api/query-keys";
 import { WEIGHT_CODE } from "@pabom/core/domain/care";
 import {
@@ -118,6 +125,7 @@ export function RegisterPetFlow({ onboarding }: { onboarding: boolean }) {
   const [created, setCreated] = useState<Pet | null>(null);
   // 같은 화면에서 다시 눌러도 한 마리만 등록되도록 요청 ID를 한 번만 만든다
   const [clientRequestId] = useState(newRequestId);
+  const [tracker] = useState(() => createRegisterTracker(onboarding ? "onboarding" : "in_app"));
 
   const patch = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
   const species = speciesList?.find((s) => s.id === draft.speciesId);
@@ -125,9 +133,16 @@ export function RegisterPetFlow({ onboarding }: { onboarding: boolean }) {
   const dirty = JSON.stringify(draft) !== JSON.stringify({ ...EMPTY, group: draft.group });
   const exit = () => router.replace(onboarding ? "/home" : "/pets");
   const goTo = (next: number) => {
+    tracker.step(next);
     setDirection(next > step ? 1 : -1);
     setStep(next);
   };
+
+  useEffect(() => {
+    tracker.mount();
+    return () => tracker.unmount();
+  }, [tracker]);
+  useEffect(() => tracker.dirty(dirty), [tracker, dirty]);
 
   const create = useMutation({
     mutationFn: async () => {
@@ -149,12 +164,20 @@ export function RegisterPetFlow({ onboarding }: { onboarding: boolean }) {
       return pet;
     },
     onSuccess: async (pet) => {
+      // 목록을 새로 불러오는 동안 화면을 닫아도 이탈로 세지 않도록 먼저 남긴다
+      tracker.complete({
+        species: pet.speciesId,
+        stage_known: yesNo(stageFields(species!, draft).lifeStageId !== null),
+        has_photo: yesNo(serverFileId(draft.photo.fileId) !== null),
+        has_weight: yesNo(Boolean(draft.weightG)),
+      });
       await invalidateCareData(queryClient);
       setCreated(pet);
       // 첫 개체의 관리 일정이 막 생긴 때라 알림이 왜 필요한지 알 수 있다. 아직 안 물었을 때만 창이 뜬다
-      void requestPushPermission();
+      void requestPushPermission("register");
     },
     onError: (error) => {
+      tracker.fail(failReason({ code: getApiError(error)?.code, offline: isOfflineError(error) }));
       const fields = getFieldErrors(error);
       if (fields.name) setNameError(fields.name);
       toast(getErrorMessage(error, "등록하지 못했어요."));
@@ -356,7 +379,14 @@ export function RegisterPetFlow({ onboarding }: { onboarding: boolean }) {
           </Button>
         )}
         {onboarding && step === 1 ? (
-          <Pressable accessibilityRole="button" onPress={exit} style={styles.later}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              tracker.later();
+              exit();
+            }}
+            style={styles.later}
+          >
             <Text variant="body-lg" weight="medium" color={semantic.secondaryText}>
               나중에 할게요
             </Text>

@@ -4,6 +4,7 @@ import { Redirect, router, usePathname } from "expo-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
+import { loginAttempt } from "@pabom/core/analytics/login-attempt";
 import { authApi } from "@pabom/core/api/endpoints";
 import { getErrorMessage } from "@pabom/core/api/errors";
 import { clearSession, isSignedOut } from "@pabom/core/api/session";
@@ -59,8 +60,12 @@ export function LoginButtons({
       const result = await WebBrowser.openAuthSessionAsync(authorizationUrl, redirectUrl);
       // 브라우저를 닫거나 뒤로 가면 아무 일도 없던 것처럼 첫 화면에 머문다
       if (result.type === "success") await completeLogin(provider, parseLoginCallback(result.url));
+      else loginAttempt.cancelSoon(provider);
     },
-    onError: (error) => toast(getErrorMessage(error, "로그인을 시작하지 못했어요.")),
+    onError: (error, provider) => {
+      loginAttempt.fail(provider, "error");
+      toast(getErrorMessage(error, "로그인을 시작하지 못했어요."));
+    },
   });
 
   useEffect(() => {
@@ -69,6 +74,7 @@ export function LoginButtons({
 
   const start = (provider: AuthProvider) => {
     rememberLoginNext(next);
+    loginAttempt.start(provider);
     login.mutate(provider);
   };
 

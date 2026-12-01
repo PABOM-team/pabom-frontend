@@ -2,9 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Animated, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { track } from "@pabom/core/analytics/analytics";
+import { loginAttempt } from "@pabom/core/analytics/login-attempt";
+import { getHttpStatus } from "@pabom/core/api/errors";
 import { meQueries } from "@pabom/core/entities/session";
 import { FootprintWalk, LoginButtons, LoginLoading, safeNext, WelcomeHero } from "@/features/auth";
 import { PabomLogo } from "@/shared/ui/pabom-logo";
@@ -21,11 +24,23 @@ const COMPACT_HEIGHT = 760;
 export default function WelcomeScreen() {
   const { next: rawNext } = useLocalSearchParams<{ next?: string }>();
   const next = safeNext(rawNext);
-  const { data: me } = useQuery({ ...meQueries.detail(), retry: false });
+  const { data: me, error } = useQuery({ ...meQueries.detail(), retry: false });
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const [busy, setBusy] = useState(false);
   const top = height < COMPACT_HEIGHT ? 40 : 96;
+
+  // 로그인을 시작한 채로 이 화면이 새로 열렸다면 그만두고 돌아온 것이다
+  useEffect(() => loginAttempt.abandon(), []);
+
+  // 오프라인·서버 오류로 온 기존 회원은 세지 않는다
+  const loggedOut = getHttpStatus(error) === 401;
+  const viewed = useRef(false);
+  useEffect(() => {
+    if (!loggedOut || viewed.current) return;
+    viewed.current = true;
+    track("welcome_view", {});
+  }, [loggedOut]);
 
   if (me) {
     return (

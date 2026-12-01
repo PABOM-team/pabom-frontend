@@ -60,7 +60,7 @@ export function useCareReminder() {
 
   const toggleCare = async (on: boolean) => {
     if (on && permission !== "granted") {
-      const next = await requestPushPermission();
+      const next = await requestPushPermission("settings");
       setPermission(next);
       if (next !== "granted") {
         toast("기기 설정에서 파봄 알림을 허용해 주세요.");

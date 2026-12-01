@@ -4,6 +4,7 @@ import * as SecureStore from "expo-secure-store";
 import { Linking, Platform } from "react-native";
 import { pushTokensApi } from "@pabom/core/api/endpoints";
 import { expoPushTokenSchema, type AppVariant } from "@pabom/core/domain/notification";
+import { trackPushPermission, type PushPermissionEntry } from "./push-events";
 
 /**
  * 앱 푸시 알림 (Expo Push Service).
@@ -59,14 +60,16 @@ export async function getPushPermission(): Promise<PushPermission> {
 
 /**
  * 권한 창을 띄운다. 이미 정해졌으면(허용·거부) 창 없이 그 값을 돌려준다.
- * 방금 허용했으면 토큰도 바로 서버에 등록한다
+ * 방금 허용했으면 토큰도 바로 서버에 등록한다.
+ * 이용 통계에는 창을 실제로 띄웠을 때의 답만 남긴다
  */
-export async function requestPushPermission(): Promise<PushPermission> {
+export async function requestPushPermission(entry: PushPermissionEntry): Promise<PushPermission> {
   if (Platform.OS === "web") return "denied";
   await ensureChannel();
   const current = await getPushPermission();
   if (current !== "undetermined") return current;
   const next = toPermission(await Notifications.requestPermissionsAsync());
+  trackPushPermission(next, entry);
   if (next === "granted") void syncPushToken();
   return next;
 }

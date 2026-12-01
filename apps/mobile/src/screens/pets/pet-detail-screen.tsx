@@ -56,6 +56,7 @@ export function PetDetailScreen() {
   const [editRecordId, setEditRecordId] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const actions = useTaskActions({
+    source: "pet_detail",
     onEditRecord: setEditRecordId,
     onEditRoutine: (task) =>
       router.push({

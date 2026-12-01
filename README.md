@@ -40,6 +40,7 @@ pnpm dev:mobile
 | `NEXT_PUBLIC_GA_MEASUREMENT_ID` | GA4 웹 측정 ID. 비우면 아무것도 보내지 않는다. **운영 배포에만** 넣고, dev 배포에는 검증할 때만 잠깐 넣는다           |
 
 앱은 같은 변수를 `EXPO_PUBLIC_` 접두사로 받는다 (`apps/mobile/.env.example`). 앱에는 프록시가 없어 `EXPO_PUBLIC_API_BASE_URL`을 항상 넣는다.
+이용 통계(GA4)는 Firebase 파일 두 개(`GOOGLE_SERVICES_JSON`·`GOOGLE_SERVICE_INFO_PLIST`)와 `EXPO_PUBLIC_ANALYTICS=enabled`가 모두 있는 빌드에서만 켜진다. 바꾸면 네이티브를 다시 빌드한다.
 
 - 백엔드 응답은 `packages/core/src/domain/backend.ts`(스웨거 모양 zod 스키마)로 받고 `packages/core/src/api/adapters.ts`가
   화면 모델(문자열 ID·소문자 값)로 바꾼다. 백엔드가 아직 주지 않는 값(오늘 할 일 수, 할 일 카드의 주기·원래 예정일, 먹이 이름)은

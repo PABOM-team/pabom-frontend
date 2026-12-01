@@ -14,4 +14,6 @@ export const env = {
   vapidPublicKey: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "",
   /** GA4 웹 측정 ID(G-…). 비우면 분석을 켜지 않는다 (웹 전용) */
   gaMeasurementId: process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ?? "",
+  /** 이용 통계(GA4)를 켠 앱 빌드인지. 비우면 아무것도 보내지 않는다 (앱 전용) */
+  analyticsEnabled: process.env.EXPO_PUBLIC_ANALYTICS === "enabled",
 } as const;

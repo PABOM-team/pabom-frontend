@@ -4,17 +4,21 @@ import { Stack, router, usePathname } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
-import { Animated, StyleSheet, View } from "react-native";
+import { Animated, Platform, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { trackScreen } from "@pabom/core/analytics/analytics";
+import { appEnvOf } from "@pabom/core/analytics/values";
 import { getQueryClient } from "@pabom/core/api/query-client";
 import { configureSessionStorage, onSessionExpired } from "@pabom/core/api/session";
+import { env } from "@pabom/core/config/env";
 import { meQueries } from "@pabom/core/entities/session";
 import { useNotificationTapRedirect } from "@/features/push";
 import PretendardBold from "../../assets/fonts/Pretendard-Bold.otf";
 import PretendardMedium from "../../assets/fonts/Pretendard-Medium.otf";
 import PretendardRegular from "../../assets/fonts/Pretendard-Regular.otf";
 import PretendardSemiBold from "../../assets/fonts/Pretendard-SemiBold.otf";
+import { startAnalytics, type Firebase } from "@/shared/lib/analytics";
 import { createSessionStorage } from "@/shared/lib/session-storage";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { OfflineBanner } from "@/shared/ui/offline-banner";
@@ -29,6 +33,21 @@ SplashScreen.setOptions({ fade: false });
 
 // 가입 토큰·로그인 계정은 SecureStore 에 둔다 (웹의 sessionStorage 자리)
 configureSessionStorage(createSessionStorage());
+
+// 위에서 import 하면 네이티브 모듈이 없는 개발 앱(예전 빌드)이 켜지지 않아 여기서 불러온다
+if (Platform.OS !== "web") {
+  startAnalytics({
+    enabled: env.analyticsEnabled,
+    appEnv: appEnvOf(env.apiBaseUrl),
+    load: () =>
+      ({
+        // oxlint-disable-next-line typescript/no-require-imports
+        ...require("@react-native-firebase/app"),
+        // oxlint-disable-next-line typescript/no-require-imports
+        ...require("@react-native-firebase/analytics"),
+      }) as Firebase,
+  });
+}
 
 const FONTS = {
   "Pretendard-Regular": PretendardRegular,
@@ -53,6 +72,8 @@ export default function RootLayout() {
           {/* 시트·창은 화면 스택 위 같은 층(PortalHost)에 그린다. 토스트는 그보다 위 */}
           <PortalHost>
             <OfflineBanner />
+            {/* 첫 화면의 이벤트보다 먼저 지금 화면을 알리도록 Stack 앞에 둔다 */}
+            <ScreenTracker />
             <Stack
               screenOptions={{
                 headerShown: false,
@@ -72,6 +93,13 @@ export default function RootLayout() {
       </SafeAreaProvider>
     </QueryClientProvider>
   );
+}
+
+/** 화면이 바뀔 때마다 화면 조회를 남긴다 (이용 통계) */
+function ScreenTracker() {
+  const pathname = usePathname();
+  useEffect(() => trackScreen(pathname), [pathname]);
+  return null;
 }
 
 /**

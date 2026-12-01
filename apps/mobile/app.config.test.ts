@@ -1,6 +1,7 @@
 import type { ExpoConfig } from "expo/config";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import appJson from "./app.json";
+import easJson from "./eas.json";
 import firebaseJson from "./firebase.json";
 
 const KEYS = [
@@ -155,3 +156,11 @@ describe("늘 들어가는 설정", () => {
     });
   });
 });
+
+// 적지 않으면 EAS 가 배포 방식으로 환경을 정해, 스토어 방식인 iOS 개발 앱이 운영 환경의 Firebase 파일을 받는다
+it.each(["development", "preview", "production"] as const)(
+  "EAS %s 프로필은 같은 이름의 환경 값을 쓴다",
+  (profile) => {
+    expect(easJson.build[profile]).toMatchObject({ environment: profile });
+  },
+);

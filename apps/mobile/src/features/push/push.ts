@@ -2,6 +2,7 @@ import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
 import { Linking, Platform } from "react-native";
+import { track } from "@pabom/core/analytics/analytics";
 import { pushTokensApi } from "@pabom/core/api/endpoints";
 import { expoPushTokenSchema, type AppVariant } from "@pabom/core/domain/notification";
 import { trackPushPermission, type PushPermissionEntry } from "./push-events";
@@ -76,6 +77,7 @@ export async function requestPushPermission(entry: PushPermissionEntry): Promise
 
 /** 거부한 뒤에는 앱에서 다시 물을 수 없어 기기 설정의 이 앱 화면을 연다 */
 export function openPushSettings() {
+  track("push_settings_open", { entry: "banner" });
   return Linking.openSettings();
 }
 

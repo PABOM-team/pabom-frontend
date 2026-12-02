@@ -58,7 +58,10 @@ export const EVENTS = {
   guideline_open: ["entry"],
   // 알림은 앱만 보낸다. 웹 푸시는 아직 쓰는 화면이 없다
   push_permission_result: ["result", "entry"],
-  push_open: [],
+  push_open: ["screen"],
+  reminder_toggle: ["enabled", "result"],
+  reminder_time: ["reminder_time"],
+  push_settings_open: ["entry"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type EventName = keyof typeof EVENTS;
@@ -84,7 +87,9 @@ type ParamValues = {
     | "weight_suggest"
     | "basis"
     | "pet_detail"
-    | "routines";
+    | "routines"
+    | "banner"
+    | "photo";
   step_name: "group" | "species" | "basic" | RecordStep;
   species: SpeciesId;
   stage_known: YesNo;
@@ -117,6 +122,8 @@ type ParamValues = {
   field: "interval" | "food";
   interval_days: number;
   stage_changed: YesNo;
+  /** 관리 알림 시각 HH:MM (30분 단위) */
+  reminder_time: string;
   /** 화면 이름(screens.ts). 창은 *_sheet */
   screen: string;
   kind: "offline" | "session_expired" | "not_found" | "error_screen";

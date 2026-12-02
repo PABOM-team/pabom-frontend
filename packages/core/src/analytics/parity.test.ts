@@ -52,6 +52,9 @@ const CALLS: Record<EventName, { call: string; mobileOnly?: true }> = {
   guideline_open: { call: 'track("guideline_open"' },
   push_permission_result: { call: "trackPushPermission(next", mobileOnly: true },
   push_open: { call: "trackPushOpen(notification.", mobileOnly: true },
+  reminder_toggle: { call: 'track("reminder_toggle"', mobileOnly: true },
+  reminder_time: { call: 'track("reminder_time"', mobileOnly: true },
+  push_settings_open: { call: 'track("push_settings_open"', mobileOnly: true },
 };
 
 const root = join(import.meta.dirname, "../../../../apps");
@@ -85,6 +88,8 @@ const WIRING: Record<(typeof APPS)[number], readonly string[]> = {
   ],
   mobile: [
     'setUserProperty("pet_count_band"',
+    'setUserProperty("reminder_on"',
+    'setUserProperty("push_allowed"',
     "loginAttempt.abandon(",
     "loginAttempt.cancelSoon(provider)",
     "loginAttempt.hold()",

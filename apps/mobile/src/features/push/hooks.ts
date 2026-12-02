@@ -2,6 +2,7 @@ import * as Notifications from "expo-notifications";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
+import { setUserProperty } from "@pabom/core/analytics/analytics";
 import { notificationTarget } from "@pabom/core/domain/notification";
 import { getPushPermission, syncPushToken, type PushPermission } from "./push";
 import { trackPushOpen } from "./push-events";
@@ -13,6 +14,10 @@ import { trackPushOpen } from "./push-events";
 export function usePushTokenSync() {
   useEffect(() => {
     void syncPushToken();
+    // 이용 통계: 푸시를 받을 수 있는 사람인지
+    void getPushPermission()
+      .then((permission) => setUserProperty("push_allowed", permission))
+      .catch(() => undefined);
     const subscription = Notifications.addPushTokenListener(() => void syncPushToken());
     return () => subscription.remove();
   }, []);
@@ -29,8 +34,8 @@ export function useNotificationTapRedirect() {
     const redirect = (response: Notifications.NotificationResponse) => {
       if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
       const { notification } = response;
-      trackPushOpen(notification.request.identifier, notification.date);
       const url = notificationTarget(response.notification.request.content.data);
+      trackPushOpen(notification.request.identifier, notification.date, url ?? undefined);
       if (url) router.push(url as Parameters<typeof router.push>[0]);
       // 다시 그려질 때 같은 알림으로 또 이동하지 않게 지운다
       void Notifications.clearLastNotificationResponseAsync();
@@ -60,6 +65,7 @@ export function usePushPermission() {
       getPushPermission().then((next) => {
         if (!active) return;
         setPermission(next);
+        setUserProperty("push_allowed", next);
         if (next === "granted") void syncPushToken();
       });
 

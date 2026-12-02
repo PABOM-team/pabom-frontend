@@ -45,7 +45,13 @@ export async function takePhoto(purpose: PhotoPurpose): Promise<Picked[]> {
     track("photo_add", { purpose, photo_source: "camera", result: "denied" });
     Alert.alert("카메라 권한이 필요해요", "설정에서 파봄의 카메라 접근을 허용해 주세요.", [
       { text: "닫기", style: "cancel" },
-      { text: "설정으로 가기", onPress: () => void Linking.openSettings() },
+      {
+        text: "설정으로 가기",
+        onPress: () => {
+          track("push_settings_open", { entry: "photo" });
+          void Linking.openSettings();
+        },
+      },
     ]);
     return [];
   }

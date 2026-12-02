@@ -32,7 +32,7 @@ it("GA 한도와 예약어를 지킨다", () => {
   });
 });
 
-it("설계의 이벤트 18개가 정해진 속성으로 있다", () => {
+it("1·2차 설계의 이벤트가 정해진 속성으로 있다", () => {
   expect(EVENTS).toEqual({
     welcome_view: [],
     login_start: ["method"],
@@ -45,10 +45,16 @@ it("설계의 이벤트 18개가 정해진 속성으로 있다", () => {
     pet_register_later: [],
     pet_register_exit: ["step_name", "dirty"],
     pet_register_fail: ["reason"],
-    task_complete: ["care_item", "source", "overdue"],
+    task_complete_start: ["care_item", "source", "overdue"],
+    task_complete: ["care_item", "source", "overdue", "input", "has_memo", "duration_sec"],
+    task_complete_exit: ["care_item", "source", "dirty"],
     task_undo: ["care_item", "undo_from"],
-    task_skip: ["care_item", "has_reason"],
-    task_postpone: ["care_item"],
+    task_skip: ["care_item", "has_reason", "skip_reason"],
+    task_postpone: ["care_item", "postpone_days", "via"],
+    task_skip_cancel: ["care_item", "source"],
+    task_delete: ["care_item", "source"],
+    task_basis_view: ["care_item", "source"],
+    save_fail: ["target", "action", "care_item", "reason"],
     record_add: ["care_item", "pet_count"],
     push_permission_result: ["result", "entry"],
     push_open: [],

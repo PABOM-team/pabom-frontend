@@ -36,7 +36,7 @@ it("전송기가 예외를 던져도 밖으로 나오지 않는다", () => {
 it("100자가 넘는 문자열은 자른다", () => {
   const transport = recorder();
   configureAnalytics(transport);
-  track("task_skip", { care_item: "A".repeat(150), has_reason: "no" });
+  track("task_skip", { care_item: "A".repeat(150), has_reason: "no", skip_reason: "none" });
   expect(transport.event.mock.calls[0]![1].care_item).toHaveLength(100);
 });
 

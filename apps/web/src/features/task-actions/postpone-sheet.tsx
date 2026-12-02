@@ -24,7 +24,8 @@ export function PostponeSheet({
 }: {
   task: Task | null;
   onOpenChange: (open: boolean) => void;
-  onSubmit: (task: Task, date: string) => void;
+  /** via: 빠른 날짜 칩으로 골랐는지 달력으로 골랐는지 (이용 통계) */
+  onSubmit: (task: Task, date: string, via: "chip" | "calendar") => void;
   pending: boolean;
 }) {
   const [shown, setShown] = useState<Task | null>(null);
@@ -58,7 +59,7 @@ export function PostponeSheet({
             size="xl"
             disabled={!date}
             loading={pending}
-            onClick={() => current && date && onSubmit(current, date)}
+            onClick={() => current && date && onSubmit(current, date, custom ? "calendar" : "chip")}
           >
             미루기
           </Button>
@@ -117,7 +118,7 @@ export function PostponeSheet({
         confirmLabel="미루기"
         onConfirm={(ymd) => {
           setDate(ymd);
-          if (current) onSubmit(current, ymd);
+          if (current) onSubmit(current, ymd, "calendar");
         }}
       />
     </>

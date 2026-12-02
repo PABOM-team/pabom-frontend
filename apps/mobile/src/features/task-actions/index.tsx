@@ -3,13 +3,20 @@ import { useState } from "react";
 import { useWeightStageToast } from "@/features/pet-lifecycle";
 import { track } from "@pabom/core/analytics/analytics";
 import type { EventParams } from "@pabom/core/analytics/events";
-import { careItemValue, isTaskOverdue, yesNo } from "@pabom/core/analytics/values";
+import { createCompleteAttempt } from "@pabom/core/analytics/sheet-attempt";
+import {
+  careItemValue,
+  failReason,
+  isTaskOverdue,
+  skipReasonValue,
+  yesNo,
+} from "@pabom/core/analytics/values";
 import { recordsApi, routinesApi } from "@pabom/core/api/endpoints";
 import { getApiError, getErrorMessage, isOfflineError } from "@pabom/core/api/errors";
 import { invalidateCareData } from "@pabom/core/api/query-keys";
 import type { CompleteInput } from "@pabom/core/domain/record";
 import { canPostpone, type Task } from "@pabom/core/domain/today";
-import { formatShortDay } from "@pabom/core/lib/date";
+import { differenceInCalendarDays, formatShortDay, fromYmd } from "@pabom/core/lib/date";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { toast } from "@/shared/ui/toast";
 import { BasisSheet } from "./basis-sheet";
@@ -41,8 +48,23 @@ export function useTaskActions({
   const [checkingId, setCheckingId] = useState<string | null>(null);
   const [alreadyOpen, setAlreadyOpen] = useState(false);
 
+  const [completeAttempt] = useState(() => createCompleteAttempt());
+
   const refresh = () => invalidateCareData(queryClient);
   const suggestStage = useWeightStageToast();
+
+  const taskParams = (task: Task) => ({ care_item: careItemValue(task.careItem), source });
+  const trackFail = (
+    action: EventParams<"save_fail">["action"],
+    task: Task,
+    error: unknown,
+  ) =>
+    track("save_fail", {
+      target: "task",
+      action,
+      care_item: careItemValue(task.careItem),
+      reason: failReason({ code: getApiError(error)?.code, offline: isOfflineError(error) }),
+    });
 
   const trackUndo = (task: Task, undo_from: EventParams<"task_undo">["undo_from"]) =>
     track("task_undo", { care_item: careItemValue(task.careItem), undo_from });
@@ -54,17 +76,23 @@ export function useTaskActions({
         trackUndo(task, "toast");
         return refresh();
       })
-      .catch((error) => toast(getErrorMessage(error, "되돌리지 못했어요.")));
+      .catch((error) => {
+        trackFail("undo", task, error);
+        toast(getErrorMessage(error, "되돌리지 못했어요."));
+      });
 
   const complete = useMutation({
     mutationFn: ({ task, input }: { task: Task; input: CompleteInput }) =>
       routinesApi.complete(task.routineId, input),
     onMutate: ({ task }) => setCheckingId(task.routineId),
-    onSuccess: ({ record }, { task }) => {
+    onSuccess: ({ record }, { task, input }) => {
+      const viaSheet = task.recordKind !== "check";
       track("task_complete", {
-        care_item: careItemValue(task.careItem),
-        source,
+        ...taskParams(task),
         overdue: yesNo(isTaskOverdue(task)),
+        input: viaSheet ? "sheet" : "check",
+        has_memo: yesNo(Boolean(input.memo?.trim())),
+        duration_sec: viaSheet ? completeAttempt.succeed() : undefined,
       });
       setCompleting(null);
       toast(`'${task.careItemName}' 기록을 저장했어요`, {
@@ -76,7 +104,9 @@ export function useTaskActions({
       }
     },
     onError: (error, variables) => {
+      trackFail("complete", variables.task, error);
       if (getApiError(error)?.code === "ALREADY_RECORDED") {
+        completeAttempt.cancel();
         setCompleting(null);
         setAlreadyOpen(true);
         return;
@@ -97,14 +127,21 @@ export function useTaskActions({
 
   /** 다른 날로 미루기. 이미 미룬 할 일도 다시 미룬다 (미루기 취소는 Q-50에 따라 화면에서 뺐다) */
   const postpone = useMutation({
-    mutationFn: ({ task, date }: { task: Task; date: string }) =>
+    mutationFn: ({ task, date }: { task: Task; date: string; via: "chip" | "calendar" }) =>
       routinesApi.postpone(task.routineId, date),
-    onSuccess: (_, { task, date }) => {
-      track("task_postpone", { care_item: careItemValue(task.careItem) });
+    onSuccess: (_, { task, date, via }) => {
+      track("task_postpone", {
+        care_item: careItemValue(task.careItem),
+        postpone_days: differenceInCalendarDays(fromYmd(date), new Date()),
+        via,
+      });
       setPostponing(null);
       toast(`${formatShortDay(date)}로 미뤘어요`);
     },
-    onError: (error) => toast(getErrorMessage(error, "미루지 못했어요.")),
+    onError: (error, { task }) => {
+      trackFail("postpone", task, error);
+      toast(getErrorMessage(error, "미루지 못했어요."));
+    },
     onSettled: refresh,
   });
 
@@ -116,17 +153,27 @@ export function useTaskActions({
       track("task_skip", {
         care_item: careItemValue(task.careItem),
         has_reason: yesNo(Boolean(reason)),
+        skip_reason: skipReasonValue(reason),
       });
       setSkipping(null);
     },
-    onError: (error) => toast(getErrorMessage(error, "건너뛰지 못했어요.")),
+    onError: (error, { task }) => {
+      trackFail("skip", task, error);
+      toast(getErrorMessage(error, "건너뛰지 못했어요."));
+    },
     onSettled: refresh,
   });
 
   const disable = useMutation({
     mutationFn: (task: Task) => routinesApi.update(task.routineId, { enabled: false }),
-    onSuccess: () => setDeleting(null),
-    onError: (error) => toast(getErrorMessage(error, "삭제하지 못했어요.")),
+    onSuccess: (_, task) => {
+      track("task_delete", taskParams(task));
+      setDeleting(null);
+    },
+    onError: (error, task) => {
+      trackFail("delete", task, error);
+      toast(getErrorMessage(error, "삭제하지 못했어요."));
+    },
     onSettled: refresh,
   });
 
@@ -135,15 +182,29 @@ export function useTaskActions({
     // 건너뛰기 취소는 완료를 되돌린 것이 아니다
     onSuccess: (_, { task }) => {
       if (task.state === "done") trackUndo(task, "menu");
+      else track("task_skip_cancel", taskParams(task));
     },
-    onError: (error) => toast(getErrorMessage(error, "되돌리지 못했어요.")),
+    onError: (error, { task }) => {
+      trackFail(task.state === "done" ? "undo" : "skip_cancel", task, error);
+      toast(getErrorMessage(error, "되돌리지 못했어요."));
+    },
     onSettled: refresh,
   });
 
   /** 체크 동그라미: 값이 필요 없는 O/X 항목(분무·청소·모르는 항목 등)은 시트 없이 바로 저장 */
   const check = (task: Task) => {
-    if (task.recordKind === "check") complete.mutate({ task, input: {} });
-    else setCompleting(task);
+    if (task.recordKind === "check") {
+      complete.mutate({ task, input: {} });
+      return;
+    }
+    completeAttempt.open({ ...taskParams(task), overdue: yesNo(isTaskOverdue(task)) });
+    setCompleting(task);
+  };
+
+  /** '왜 이 할 일이 있나요?' 창. 할 일 시트와 화면(개체 상세)에서 연다 */
+  const openBasis = (task: Task) => {
+    track("task_basis_view", taskParams(task));
+    setBasis(task);
   };
 
   /** 할 일 시트(H02) 항목. 자주 쓰는 순: 미루기 → 이번만 건너뛰기 → 수정하기, 삭제는 맨 아래 회색 */
@@ -203,15 +264,20 @@ export function useTaskActions({
     <>
       <CompleteSheet
         task={completing}
-        onOpenChange={(open) => !open && setCompleting(null)}
+        onOpenChange={(open) => {
+          if (open) return;
+          completeAttempt.close();
+          setCompleting(null);
+        }}
         pending={complete.isPending}
         onSubmit={(task, input) => complete.mutate({ task, input })}
+        onDirtyChange={completeAttempt.dirty}
       />
       <PostponeSheet
         task={postponing}
         onOpenChange={(open) => !open && setPostponing(null)}
         pending={postpone.isPending}
-        onSubmit={(task, date) => postpone.mutate({ task, date })}
+        onSubmit={(task, date, via) => postpone.mutate({ task, date, via })}
       />
       <SkipSheet
         task={skipping}
@@ -223,7 +289,7 @@ export function useTaskActions({
         task={menuTask}
         items={menuTask ? menuFor(menuTask) : []}
         onOpenChange={(open) => !open && setMenuTask(null)}
-        onOpenBasis={setBasis}
+        onOpenBasis={openBasis}
       />
       <BasisSheet task={basis} onOpenChange={(open) => !open && setBasis(null)} />
       <ConfirmDialog
@@ -251,5 +317,5 @@ export function useTaskActions({
     </>
   );
 
-  return { check, openMenu: setMenuTask, openBasis: setBasis, checkingId, sheets };
+  return { check, openMenu: setMenuTask, openBasis, checkingId, sheets };
 }

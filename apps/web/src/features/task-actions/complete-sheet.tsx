@@ -27,11 +27,14 @@ export function CompleteSheet({
   onOpenChange,
   onSubmit,
   pending,
+  onDirtyChange,
 }: {
   task: Task | null;
   onOpenChange: (open: boolean) => void;
   onSubmit: (task: Task, input: CompleteInput) => void;
   pending: boolean;
+  /** 무엇이든 입력했는지 (이용 통계). 미리 채운 체중은 입력으로 치지 않는다 */
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [shown, setShown] = useState<Task | null>(task);
   const [intake, setIntake] = useState<Intake | null>(null);
@@ -58,6 +61,11 @@ export function CompleteSheet({
 
   const current = task ?? shown;
   const kind = current?.recordKind ?? null;
+  const dirty = intake !== null || (weight !== "" && !weightFresh) || memo.trim() !== "";
+  // 같은 할 일을 다시 열면 입력이 남아 있으니 열릴 때마다 다시 알린다
+  useEffect(() => {
+    if (task) onDirtyChange?.(dirty);
+  }, [task, dirty, onDirtyChange]);
   // 급여 카드는 그 개체 종의 먹이 묶음(인공 사료·곤충·통먹이)에 맞춘다 (D2)
   const { data: pets } = useQuery({ ...petQueries.list(), enabled: kind === "intake" });
   const feedResultSet = useFeedResultSet(

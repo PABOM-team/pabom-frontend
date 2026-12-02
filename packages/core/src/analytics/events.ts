@@ -1,3 +1,4 @@
+import type { SkipReasonCode } from "../domain/backend";
 import type { SpeciesId } from "../domain/species";
 import type { AuthProvider } from "../domain/user";
 
@@ -18,10 +19,18 @@ export const EVENTS = {
   pet_register_later: [],
   pet_register_exit: ["step_name", "dirty"],
   pet_register_fail: ["reason"],
-  task_complete: ["care_item", "source", "overdue"],
+  // 할 일 완료 창. 체크형은 창 없이 바로 완료되어 start·exit 가 없다
+  task_complete_start: ["care_item", "source", "overdue"],
+  task_complete: ["care_item", "source", "overdue", "input", "has_memo", "duration_sec"],
+  task_complete_exit: ["care_item", "source", "dirty"],
   task_undo: ["care_item", "undo_from"],
-  task_skip: ["care_item", "has_reason"],
-  task_postpone: ["care_item"],
+  task_skip: ["care_item", "has_reason", "skip_reason"],
+  task_postpone: ["care_item", "postpone_days", "via"],
+  task_skip_cancel: ["care_item", "source"],
+  task_delete: ["care_item", "source"],
+  task_basis_view: ["care_item", "source"],
+  // 저장·삭제·변경 실패. 화면마다 이벤트를 만들지 않고 target·action 으로 나눈다
+  save_fail: ["target", "action", "care_item", "reason"],
   record_add: ["care_item", "pet_count"],
   // 알림은 앱만 보낸다. 웹 푸시는 아직 쓰는 화면이 없다
   push_permission_result: ["result", "entry"],
@@ -52,15 +61,42 @@ type ParamValues = {
   undo_from: "toast" | "menu";
   has_reason: YesNo;
   pet_count: number;
+  input: "check" | "sheet";
+  has_memo: YesNo;
+  /** 창을 연 때부터 저장 성공까지 초 (0~1800) */
+  duration_sec: number;
+  skip_reason: SkipReasonCode | "none";
+  postpone_days: number;
+  via: "chip" | "calendar";
+  target: "task" | "record" | "pet" | "routine" | "reminder" | "account";
+  action:
+    | "complete"
+    | "skip"
+    | "postpone"
+    | "undo"
+    | "skip_cancel"
+    | "delete"
+    | "add"
+    | "edit"
+    | "restore"
+    | "toggle"
+    | "interval"
+    | "reset"
+    | "time"
+    | "stage"
+    | "withdraw";
 };
 
 type ParamOf<E extends EventName> = (typeof EVENTS)[E][number];
 
 /** 늘 있지는 않은 속성. 값이 없으면 보내지 않는다 (예: 창 없이 완료하면 걸린 시간이 없다) */
-export const OPTIONAL_PARAMS: { readonly [E in EventName]?: readonly ParamOf<E>[] } = {};
+export const OPTIONAL_PARAMS = {
+  task_complete: ["duration_sec"],
+  save_fail: ["care_item"],
+} as const satisfies { readonly [E in EventName]?: readonly ParamOf<E>[] };
 
 type OptionalOf<E extends EventName> = E extends keyof typeof OPTIONAL_PARAMS
-  ? NonNullable<(typeof OPTIONAL_PARAMS)[E]>[number]
+  ? (typeof OPTIONAL_PARAMS)[E][number]
   : never;
 
 export type EventParams<E extends EventName> = Omit<

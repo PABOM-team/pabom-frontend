@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { track } from "@pabom/core/analytics/analytics";
 import { petsApi, recordsApi } from "@pabom/core/api/endpoints";
 import { getErrorMessage } from "@pabom/core/api/errors";
 import { invalidateCareData } from "@pabom/core/api/query-keys";
@@ -11,6 +12,7 @@ import {
 } from "@pabom/core/domain/weight-stage";
 import { petQueries } from "@pabom/core/entities/pet";
 import { speciesQueries } from "@pabom/core/entities/species";
+import { trackSaveFail } from "@/shared/lib/track-save-fail";
 import { toast } from "@/shared/ui/toast";
 
 /**
@@ -28,8 +30,14 @@ export function useWeightStageToast() {
   const setStage = (petId: string, code: string) =>
     petsApi
       .update(petId, { lifeStageId: lifeStageIdOf(code), stageCertainty: "CONFIRMED" })
-      .then(() => toast("체크 리스트를 바꿨어요"))
-      .catch((error: unknown) => toast(getErrorMessage(error, "단계를 바꾸지 못했어요.")))
+      .then(() => {
+        track("pet_stage_set", { via: "weight_toast" });
+        toast("체크 리스트를 바꿨어요");
+      })
+      .catch((error: unknown) => {
+        trackSaveFail("pet", "stage", error);
+        toast(getErrorMessage(error, "단계를 바꾸지 못했어요."));
+      })
       .finally(() => invalidateCareData(queryClient));
 
   return async ({

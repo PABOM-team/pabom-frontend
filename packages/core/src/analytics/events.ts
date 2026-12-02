@@ -47,6 +47,15 @@ export const EVENTS = {
   // 홈 둘러보기
   home_date_move: ["to", "via"],
   home_pet_filter: ["filter"],
+  // 체크 리스트 · 개체
+  checklist_start: ["routine_count"],
+  routine_toggle: ["care_item", "enabled"],
+  routine_edit: ["care_item", "field", "interval_days"],
+  routine_reset: ["care_item"],
+  pet_stage_set: ["via"],
+  pet_edit: ["stage_changed"],
+  pet_delete: [],
+  guideline_open: ["entry"],
   // 알림은 앱만 보낸다. 웹 푸시는 아직 쓰는 화면이 없다
   push_permission_result: ["result", "entry"],
   push_open: [],
@@ -66,7 +75,16 @@ type ParamValues = {
   result: "needs_agreement" | "member" | "granted" | "denied" | "ok" | "fail";
   reason: string;
   entry:
-    "onboarding" | "in_app" | "register" | "settings" | "home_add" | "past_day" | "weight_suggest";
+    | "onboarding"
+    | "in_app"
+    | "register"
+    | "settings"
+    | "home_add"
+    | "past_day"
+    | "weight_suggest"
+    | "basis"
+    | "pet_detail"
+    | "routines";
   step_name: "group" | "species" | "basic" | RecordStep;
   species: SpeciesId;
   stage_known: YesNo;
@@ -85,7 +103,20 @@ type ParamValues = {
   duration_sec: number;
   skip_reason: SkipReasonCode | "none";
   postpone_days: number;
-  via: "chip" | "calendar" | "strip" | "swipe" | "today_button";
+  via:
+    | "chip"
+    | "calendar"
+    | "strip"
+    | "swipe"
+    | "today_button"
+    | "weight_toast"
+    | "detail_card"
+    | "edit";
+  routine_count: number;
+  enabled: YesNo;
+  field: "interval" | "food";
+  interval_days: number;
+  stage_changed: YesNo;
   /** 화면 이름(screens.ts). 창은 *_sheet */
   screen: string;
   kind: "offline" | "session_expired" | "not_found" | "error_screen";
@@ -122,6 +153,7 @@ export const OPTIONAL_PARAMS = {
   save_fail: ["care_item"],
   record_add: ["duration_sec"],
   photo_add: ["reason"],
+  routine_edit: ["interval_days"],
 } as const satisfies { readonly [E in EventName]?: readonly ParamOf<E>[] };
 
 type OptionalOf<E extends EventName> = E extends keyof typeof OPTIONAL_PARAMS

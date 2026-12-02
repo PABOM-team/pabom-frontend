@@ -5,11 +5,13 @@ export { useWeightStageToast } from "./use-weight-stage-toast";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+import { track } from "@pabom/core/analytics/analytics";
 import { petsApi } from "@pabom/core/api/endpoints";
 import { getErrorMessage } from "@pabom/core/api/errors";
 import { invalidateAfterPetDeleted, invalidateCareData } from "@pabom/core/api/query-keys";
 import type { Pet } from "@pabom/core/domain/pet";
 import { josa } from "@pabom/core/lib/josa";
+import { trackSaveFail } from "@/shared/lib/track-save-fail";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { toast } from "@/shared/ui/toast";
 
@@ -28,12 +30,14 @@ export function DeletePetDialog({
   const remove = useMutation({
     mutationFn: () => petsApi.remove(pet.id),
     onSuccess: () => {
+      track("pet_delete", {});
       onOpenChange(false);
       router.replace("/pets");
       // 떠나는 상세 화면이 지운 개체의 상세·할 일·기록을 다시 불러 404 가 나지 않게, 그 쿼리들은 다시 부르지 않는다
       void invalidateAfterPetDeleted(queryClient, pet.id);
     },
     onError: (error) => {
+      trackSaveFail("pet", "delete", error);
       toast(getErrorMessage(error, "삭제하지 못했어요."));
       void invalidateCareData(queryClient);
     },

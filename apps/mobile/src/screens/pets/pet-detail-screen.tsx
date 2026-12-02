@@ -17,6 +17,7 @@ import { taskSubline, taskTitle, todayQueries } from "@/entities/task";
 import { ActionSheet, DeletePetDialog, type ActionSheetItem } from "@/features/pet-lifecycle";
 import { EditRecordSheet } from "@/features/record-editor";
 import { useTaskActions } from "@/features/task-actions";
+import { track } from "@pabom/core/analytics/analytics";
 import { petsApi } from "@pabom/core/api/endpoints";
 import { getErrorMessage, getHttpStatus } from "@pabom/core/api/errors";
 import { invalidateCareData } from "@pabom/core/api/query-keys";
@@ -25,6 +26,7 @@ import { lifeStageIdOf, SPECIES_LABEL } from "@pabom/core/domain/pet";
 import { isKnownStage, lifeStageFromWeight } from "@pabom/core/domain/species";
 import type { Task } from "@pabom/core/domain/today";
 import { differenceInCalendarDays, todayYmd } from "@pabom/core/lib/date";
+import { trackSaveFail } from "@/shared/lib/track-save-fail";
 import { Button } from "@/shared/ui/button";
 import { InfoBox, LoadError, Skeleton, StateMessage } from "@/shared/ui/display";
 import { CheckIcon, ChevronRightIcon, DotsHorizontalIcon } from "@/shared/ui/icons";
@@ -68,8 +70,14 @@ export function PetDetailScreen() {
   const confirmStage = useMutation({
     mutationFn: (code: string) =>
       petsApi.update(petId, { lifeStageId: lifeStageIdOf(code), stageCertainty: "CONFIRMED" }),
-    onSuccess: () => toast("생애 단계를 정했어요"),
-    onError: (error) => toast(getErrorMessage(error, "단계를 정하지 못했어요.")),
+    onSuccess: () => {
+      track("pet_stage_set", { via: "detail_card" });
+      toast("생애 단계를 정했어요");
+    },
+    onError: (error) => {
+      trackSaveFail("pet", "stage", error);
+      toast(getErrorMessage(error, "단계를 정하지 못했어요."));
+    },
     onSettled: () => invalidateCareData(queryClient),
   });
 

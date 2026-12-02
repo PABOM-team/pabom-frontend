@@ -4,6 +4,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { CareItemIcon } from "@/entities/record";
 import { routineSummary } from "@/entities/routine";
+import { careItemValue, yesNo } from "@pabom/core/analytics/values";
+import { track } from "@pabom/core/analytics/analytics";
 import { routinesApi } from "@pabom/core/api/endpoints";
 import { getErrorMessage } from "@pabom/core/api/errors";
 import { invalidateCareData } from "@pabom/core/api/query-keys";
@@ -18,6 +20,7 @@ import {
   type Routine,
   UNKNOWN_FEED_INTERVAL_DAYS,
 } from "@pabom/core/domain/routine";
+import { trackSaveFail } from "@/shared/lib/track-save-fail";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Badge, InfoBox } from "@/shared/ui/display";
@@ -50,8 +53,16 @@ export function RoutineRow({
   const label = routine.careItemName;
   const toggle = useMutation({
     mutationFn: (enabled: boolean) => routinesApi.update(routine.id, { enabled }),
+    onSuccess: (_, enabled) =>
+      track("routine_toggle", {
+        care_item: careItemValue(routine.careItem),
+        enabled: yesNo(enabled),
+      }),
     // 켜고 끈 결과는 스위치로 보이니 토스트는 실패할 때만 (C3-4)
-    onError: (error) => toast(getErrorMessage(error, "저장하지 못했어요.")),
+    onError: (error) => {
+      trackSaveFail("routine", "toggle", error, routine.careItem);
+      toast(getErrorMessage(error, "저장하지 못했어요."));
+    },
     onSettled: refresh,
   });
   const enabled = toggle.isPending ? Boolean(toggle.variables) : routine.enabled;
@@ -136,8 +147,21 @@ export function RoutineEditSheet({
         intervalDays: days,
         foodName: foodChanged ? food.trim() || null : undefined,
       }),
-    onSuccess: () => onOpenChange(false),
-    onError: (error) => toast(getErrorMessage(error, "저장하지 못했어요.")),
+    onSuccess: () => {
+      if (current) {
+        const care_item = careItemValue(current.careItem);
+        if (days !== current.intervalDays) {
+          track("routine_edit", { care_item, field: "interval", interval_days: days });
+        }
+        // 먹이 이름은 보내지 않는다
+        if (foodChanged) track("routine_edit", { care_item, field: "food" });
+      }
+      onOpenChange(false);
+    },
+    onError: (error) => {
+      trackSaveFail("routine", "interval", error, current?.careItem);
+      toast(getErrorMessage(error, "저장하지 못했어요."));
+    },
     onSettled: refresh,
   });
 
@@ -145,10 +169,14 @@ export function RoutineEditSheet({
   const reset = useMutation({
     mutationFn: () => routinesApi.reset(current!.id),
     onSuccess: (next) => {
+      track("routine_reset", { care_item: careItemValue(next.careItem) });
       onOpenChange(false);
       toast(`가이드라인 주기(${formatInterval(next.intervalDays)})로 되돌렸어요`);
     },
-    onError: (error) => toast(getErrorMessage(error, "되돌리지 못했어요.")),
+    onError: (error) => {
+      trackSaveFail("routine", "reset", error, current?.careItem);
+      toast(getErrorMessage(error, "되돌리지 못했어요."));
+    },
     onSettled: refresh,
   });
   const pending = save.isPending || reset.isPending;
@@ -248,8 +276,18 @@ export function FeedIntervalAsk({ routine }: { routine: Routine }) {
         await routinesApi.update(current.id, { intervalDays: next });
       return next;
     },
-    onSuccess: (next) => toast(feedIntervalSavedMessage(routine.careItemName, next)),
-    onError: (error) => toast(getErrorMessage(error, "저장하지 못했어요.")),
+    onSuccess: (next) => {
+      track("routine_edit", {
+        care_item: careItemValue(routine.careItem),
+        field: "interval",
+        interval_days: next,
+      });
+      toast(feedIntervalSavedMessage(routine.careItemName, next));
+    },
+    onError: (error) => {
+      trackSaveFail("routine", "interval", error, routine.careItem);
+      toast(getErrorMessage(error, "저장하지 못했어요."));
+    },
     onSettled: refresh,
   });
 

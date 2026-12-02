@@ -1,10 +1,13 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { trackSaveFail } from "@/shared/lib/track-save-fail";
 import { ChevronDownIcon } from "@/shared/ui/icons";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { speciesQueries } from "@/entities/species";
+import { yesNo } from "@pabom/core/analytics/values";
+import { track } from "@pabom/core/analytics/analytics";
 import { petsApi } from "@pabom/core/api/endpoints";
 import { getErrorMessage, getFieldErrors } from "@pabom/core/api/errors";
 import { invalidateCareData } from "@pabom/core/api/query-keys";
@@ -104,6 +107,9 @@ export function EditPetForm({ pet, onDelete }: { pet: Pet; onDelete: () => void 
       return petsApi.update(pet.id, input);
     },
     onSuccess: async (updated) => {
+      const stageChanged = updated.lifeStageCode !== pet.lifeStageCode;
+      track("pet_edit", { stage_changed: yesNo(stageChanged) });
+      if (stageChanged) track("pet_stage_set", { via: "edit" });
       await invalidateCareData(queryClient);
       router.replace(`/pets/${pet.id}`);
       // 생애 단계가 바뀌었을 때만 C3-3 토스트
@@ -114,6 +120,7 @@ export function EditPetForm({ pet, onDelete }: { pet: Pet; onDelete: () => void 
       }
     },
     onError: (error) => {
+      trackSaveFail("pet", "edit", error);
       const fields = getFieldErrors(error);
       if (fields.name) setNameError(fields.name);
       toast(getErrorMessage(error, "저장하지 못했어요."));

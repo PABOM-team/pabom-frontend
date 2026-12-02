@@ -8,6 +8,7 @@ import { petQueries, petSpeciesLine } from "@/entities/pet";
 import { routineQueries } from "@/entities/routine";
 import { speciesQueries, stageName, useSpeciesMap } from "@/entities/species";
 import { FeedIntervalAsk, RoutineEditSheet, RoutineRow } from "@/features/routine-editor";
+import { track } from "@pabom/core/analytics/analytics";
 import { CARE_DISCLAIMER } from "@pabom/core/domain/care";
 import { SEX_SYMBOL, SPECIES_LABEL } from "@pabom/core/domain/pet";
 import { feedRoutineToAsk, type Routine } from "@pabom/core/domain/routine";
@@ -149,6 +150,7 @@ export function RoutinesScreen() {
             <p className="text-body-md font-medium text-muted-foreground">
               <Link
                 href={`/settings/guidelines/${pet.speciesId}?petId=${pet.id}`}
+                onClick={() => track("guideline_open", { entry: "routines" })}
                 className="text-primary"
               >
                 관리 가이드라인 보기 ›
@@ -160,7 +162,13 @@ export function RoutinesScreen() {
       </ScreenBody>
       {fromRegister ? (
         <ScreenFooter className="pb-[max(26px,env(safe-area-inset-bottom))]">
-          <Button size="xl" onClick={() => router.replace("/home")}>
+          <Button
+            size="xl"
+            onClick={() => {
+              track("checklist_start", { routine_count: enabledRoutines.length });
+              router.replace("/home");
+            }}
+          >
             {enabledRoutines.length
               ? `할 일 ${enabledRoutines.length}개로 시작하기`
               : "이대로 시작하기"}

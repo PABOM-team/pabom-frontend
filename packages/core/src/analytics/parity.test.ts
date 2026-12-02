@@ -42,6 +42,14 @@ const CALLS: Record<EventName, { call: string; mobileOnly?: true }> = {
   app_problem: { call: 'track("app_problem"' },
   home_date_move: { call: 'track("home_date_move"' },
   home_pet_filter: { call: 'track("home_pet_filter"' },
+  checklist_start: { call: 'track("checklist_start"' },
+  routine_toggle: { call: 'track("routine_toggle"' },
+  routine_edit: { call: 'track("routine_edit"' },
+  routine_reset: { call: 'track("routine_reset"' },
+  pet_stage_set: { call: 'track("pet_stage_set"' },
+  pet_edit: { call: 'track("pet_edit"' },
+  pet_delete: { call: 'track("pet_delete"' },
+  guideline_open: { call: 'track("guideline_open"' },
   push_permission_result: { call: "trackPushPermission(next", mobileOnly: true },
   push_open: { call: "trackPushOpen(notification.", mobileOnly: true },
 };
@@ -68,8 +76,15 @@ describe.each(APPS)("%s", (app) => {
 
 /** 이벤트 이름이 없어 위에서 못 잡지만, 빠지면 숫자가 틀리거나 꺼짐이 깨지는 연결 */
 const WIRING: Record<(typeof APPS)[number], readonly string[]> = {
-  web: ["loginAttempt.abandon(", "trackScreen(pathname)", "resetAnalytics()", "<Analytics />"],
+  web: [
+    'setUserProperty("pet_count_band"',
+    "loginAttempt.abandon(",
+    "trackScreen(pathname)",
+    "resetAnalytics()",
+    "<Analytics />",
+  ],
   mobile: [
+    'setUserProperty("pet_count_band"',
     "loginAttempt.abandon(",
     "loginAttempt.cancelSoon(provider)",
     "loginAttempt.hold()",

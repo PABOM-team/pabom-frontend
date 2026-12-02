@@ -6,14 +6,15 @@ import { ko } from "date-fns/locale";
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon, PlusIcon } from "@/shared/ui/icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { petQueries } from "@/entities/pet";
 import { recordQueries } from "@/entities/record";
 import { useDefaultFoodNameResolver, useFeedResultSetResolver } from "@/entities/species";
 import { SuggestionCard, TaskCard, TaskGroup, todayQueries } from "@/entities/task";
 import { AddRecordSheet, EditRecordSheet } from "@/features/record-editor";
 import { useTaskActions } from "@/features/task-actions";
-import { track } from "@pabom/core/analytics/analytics";
+import { setUserProperty, track } from "@pabom/core/analytics/analytics";
+import { petCountBand } from "@pabom/core/analytics/values";
 import type { EventParams } from "@pabom/core/analytics/events";
 import { isWeightItem, WEIGHT_CODE } from "@pabom/core/domain/care";
 import type { Pet } from "@pabom/core/domain/pet";
@@ -55,6 +56,10 @@ export function HomeScreen() {
   const [editRecordId, setEditRecordId] = useState<string | null>(null);
 
   const pets = useQuery(petQueries.list());
+  // 이용 통계: 개체 수 구간 (바뀔 때만 나간다)
+  useEffect(() => {
+    if (pets.data) setUserProperty("pet_count_band", petCountBand(pets.data.length));
+  }, [pets.data]);
   const resolveFeedResultSet = useFeedResultSetResolver();
   const speciesOfPet = new Map<string, SpeciesId>(
     (pets.data ?? []).map((p) => [p.id, p.speciesId]),

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { petQueries } from "@/entities/pet";
 import { speciesQueries, stageName, useSpeciesMap } from "@/entities/species";
+import { track } from "@pabom/core/analytics/analytics";
 import { CARE_DISCLAIMER, formatInterval } from "@pabom/core/domain/care";
 import { EVIDENCE_LEVEL_LABEL } from "@pabom/core/domain/species";
 import type { Task } from "@pabom/core/domain/today";
@@ -103,7 +104,10 @@ export function BasisSheet({
         {expanded && detail ? (
           <Link
             href={`/settings/guidelines/${detail.pet.speciesId}`}
-            onClick={() => onOpenChange(false)}
+            onClick={() => {
+              track("guideline_open", { entry: "basis" });
+              onOpenChange(false);
+            }}
             className="min-h-6 text-body-lg font-medium whitespace-pre-wrap text-primary"
           >
             {sourceLine || "이러한 기준을 기반으로 제안을 드렸어요"} ›

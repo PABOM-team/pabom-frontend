@@ -3,6 +3,8 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet } from "react-native";
 import { speciesQueries } from "@/entities/species";
+import { yesNo } from "@pabom/core/analytics/values";
+import { track } from "@pabom/core/analytics/analytics";
 import { petsApi } from "@pabom/core/api/endpoints";
 import { getErrorMessage, getFieldErrors } from "@pabom/core/api/errors";
 import { invalidateCareData } from "@pabom/core/api/query-keys";
@@ -18,6 +20,7 @@ import {
   type Sex,
 } from "@pabom/core/domain/pet";
 import { todayYmd } from "@pabom/core/lib/date";
+import { trackSaveFail } from "@/shared/lib/track-save-fail";
 import { Button } from "@/shared/ui/button";
 import { DateField } from "@/shared/ui/calendar";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
@@ -103,6 +106,9 @@ export function EditPetForm({ pet, onDelete }: { pet: Pet; onDelete: () => void 
       return petsApi.update(pet.id, input);
     },
     onSuccess: async (updated) => {
+      const stageChanged = updated.lifeStageCode !== pet.lifeStageCode;
+      track("pet_edit", { stage_changed: yesNo(stageChanged) });
+      if (stageChanged) track("pet_stage_set", { via: "edit" });
       await invalidateCareData(queryClient);
       back();
       // 생애 단계가 바뀌었을 때만 C3-3 토스트
@@ -117,6 +123,7 @@ export function EditPetForm({ pet, onDelete }: { pet: Pet; onDelete: () => void 
       }
     },
     onError: (error) => {
+      trackSaveFail("pet", "edit", error);
       const fields = getFieldErrors(error);
       if (fields.name) setNameError(fields.name);
       toast(getErrorMessage(error, "저장하지 못했어요."));

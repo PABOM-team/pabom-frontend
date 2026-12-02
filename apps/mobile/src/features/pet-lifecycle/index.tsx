@@ -1,11 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useRef } from "react";
+import { track } from "@pabom/core/analytics/analytics";
 import { petsApi } from "@pabom/core/api/endpoints";
 import { getErrorMessage } from "@pabom/core/api/errors";
 import { invalidateAfterPetDeleted, invalidateCareData } from "@pabom/core/api/query-keys";
 import type { Pet } from "@pabom/core/domain/pet";
 import { josa } from "@pabom/core/lib/josa";
+import { trackSaveFail } from "@/shared/lib/track-save-fail";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { toast } from "@/shared/ui/toast";
 
@@ -31,10 +33,12 @@ export function DeletePetDialog({
   const remove = useMutation({
     mutationFn: () => petsApi.remove(pet.id),
     onSuccess: () => {
+      track("pet_delete", {});
       deleted.current = true;
       onOpenChange(false);
     },
     onError: (error) => {
+      trackSaveFail("pet", "delete", error);
       toast(getErrorMessage(error, "삭제하지 못했어요."));
       void invalidateCareData(queryClient);
     },

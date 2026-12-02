@@ -4,6 +4,7 @@ import { useState } from "react";
 import { LayoutAnimation, Pressable, StyleSheet, View } from "react-native";
 import { petQueries } from "@/entities/pet";
 import { speciesQueries, stageName, useSpeciesMap } from "@/entities/species";
+import { track } from "@pabom/core/analytics/analytics";
 import { CARE_DISCLAIMER, formatInterval } from "@pabom/core/domain/care";
 import { EVIDENCE_LEVEL_LABEL } from "@pabom/core/domain/species";
 import type { Task } from "@pabom/core/domain/today";
@@ -63,6 +64,7 @@ export function BasisSheet({
 
   const openGuideline = () => {
     if (!detail) return;
+    track("guideline_open", { entry: "basis" });
     onOpenChange(false);
     router.push({
       pathname: "/settings/guidelines/[speciesId]",

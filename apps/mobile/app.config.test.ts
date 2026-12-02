@@ -142,10 +142,11 @@ describe("늘 들어가는 설정", () => {
     },
   );
 
-  it("firebase.json 은 자동 수집·자동 화면·광고를 모두 끈다", () => {
+  it("firebase.json 은 자동 수집·자동 화면·광고·iOS 공급업체 식별자(IDFV)를 모두 끈다", () => {
     expect(firebaseJson).toEqual({
       "react-native": {
         analytics_auto_collection_enabled: false,
+        analytics_idfv_collection_enabled: false,
         google_analytics_automatic_screen_reporting_enabled: false,
         google_analytics_adid_collection_enabled: false,
         google_analytics_registration_with_ad_network_enabled: false,

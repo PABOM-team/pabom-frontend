@@ -66,7 +66,10 @@ it("입력 여부는 시도마다 새로 센다", () => {
   attempt.close();
   attempt.open(task);
   attempt.close();
-  expect(sent().at(-1)).toEqual(["task_complete_exit", { care_item: "FEED", source: "home", dirty: "no" }]);
+  expect(sent().at(-1)).toEqual([
+    "task_complete_exit",
+    { care_item: "FEED", source: "home", dirty: "no" },
+  ]);
 });
 
 it("cancel 은 아무것도 보내지 않고 시도를 끝낸다", () => {
@@ -104,7 +107,13 @@ it("기록 창: 다시 열면 단계 기억도 새로 시작한다", () => {
   attempt.close();
   attempt.open(home);
   attempt.step("what");
-  expect(names()).toEqual(["record_start", "record_step", "record_exit", "record_start", "record_step"]);
+  expect(names()).toEqual([
+    "record_start",
+    "record_step",
+    "record_exit",
+    "record_start",
+    "record_step",
+  ]);
 });
 
 it("기록 창: 저장하면 걸린 초를 돌려주고 닫혀도 exit 가 없다", () => {

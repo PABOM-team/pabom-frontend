@@ -8,6 +8,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import { useLoadFail } from "@/shared/lib/use-load-fail";
 import { Button } from "./button";
 import { ChevronDownIcon, ChevronUpIcon, ExclamationCircleIcon } from "./icons";
 import { SurfaceProvider, useSurface, type Surface } from "./surface";
@@ -498,10 +499,16 @@ export function Segmented<T extends string>({
 export function LoadError({
   onRetry,
   style,
+  screen,
+  error,
 }: {
   onRetry: () => void;
   style?: StyleProp<ViewStyle>;
+  /** 이용 통계에 남길 화면 이름 (screens.ts). 창은 *_sheet */
+  screen: string;
+  error?: unknown;
 }) {
+  useLoadFail(screen, error);
   return (
     <StateMessage
       compact
@@ -701,3 +708,9 @@ const styles = StyleSheet.create({
   collapsibleBody: { gap: 8, paddingHorizontal: 14, paddingBottom: 12, marginTop: -2 },
   divider: { height: 1, backgroundColor: semantic.border },
 });
+
+/** LoadError 가 아닌 실패 화면에서 load_fail 만 남긴다 */
+export function TrackLoadFail({ screen, error }: { screen: string; error?: unknown }) {
+  useLoadFail(screen, error);
+  return null;
+}

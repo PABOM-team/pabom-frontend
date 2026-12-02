@@ -54,11 +54,7 @@ export function useTaskActions({
   const suggestStage = useWeightStageToast();
 
   const taskParams = (task: Task) => ({ care_item: careItemValue(task.careItem), source });
-  const trackFail = (
-    action: EventParams<"save_fail">["action"],
-    task: Task,
-    error: unknown,
-  ) =>
+  const trackFail = (action: EventParams<"save_fail">["action"], task: Task, error: unknown) =>
     track("save_fail", {
       target: "task",
       action,

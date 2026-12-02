@@ -11,6 +11,8 @@ import { SuggestionCard, TaskCard, TaskGroup, todayQueries } from "@/entities/ta
 import { AddRecordSheet, EditRecordSheet } from "@/features/record-editor";
 import { useTabBarInset } from "@/features/tab-bar";
 import { useTaskActions } from "@/features/task-actions";
+import { track } from "@pabom/core/analytics/analytics";
+import type { EventParams } from "@pabom/core/analytics/events";
 import { isWeightItem, WEIGHT_CODE } from "@pabom/core/domain/care";
 import type { Pet } from "@pabom/core/domain/pet";
 import { isKnownStage, type FeedResultSet, type SpeciesId } from "@pabom/core/domain/species";
@@ -92,11 +94,15 @@ export function HomeScreen() {
       }),
   });
 
-  const select = (ymd: string) => {
+  const select = (ymd: string, via: EventParams<"home_date_move">["via"]) => {
+    track("home_date_move", {
+      to: ymd === today ? "today" : ymd < today ? "past" : "future",
+      via,
+    });
     setSelected(ymd);
     setWeekStart(weekStartOf(ymd));
   };
-  const moveWeek = (days: number) => select(toYmd(addDays(fromYmd(selected), days)));
+  const moveWeek = (days: number) => select(toYmd(addDays(fromYmd(selected), days)), "swipe");
 
   const mode = selected === today ? "today" : selected < today ? "past" : "future";
   const noPets = pets.data?.length === 0;
@@ -122,7 +128,7 @@ export function HomeScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="오늘로 돌아가기"
-              onPress={() => select(today)}
+              onPress={() => select(today, "today_button")}
               style={({ pressed }) => [styles.todayPill, pressed && styles.pressed]}
             >
               <Text variant="body-md" weight="medium" color={semantic.primary}>
@@ -149,13 +155,16 @@ export function HomeScreen() {
           selected={selected}
           today={today}
           marked={marked}
-          onSelect={select}
+          onSelect={(ymd) => select(ymd, "strip")}
           onSwipe={(direction) => moveWeek(direction * 7)}
         />
         <PetFilterRow
           pets={pets.data ?? []}
           selected={petId}
-          onSelect={setPetId}
+          onSelect={(next) => {
+            track("home_pet_filter", { filter: next ? "pet" : "all" });
+            setPetId(next);
+          }}
           loading={pets.isPending}
         />
 
@@ -199,7 +208,9 @@ export function HomeScreen() {
             feedResultSetFor={feedResultSetFor}
             foodNameFor={foodNameFor}
             suggestions={mode === "today" ? stageUnknownPets : []}
-            onWeigh={(pet) => setAddOpen({ petId: pet.id, item: WEIGHT_CODE, entry: "weight_suggest" })}
+            onWeigh={(pet) =>
+              setAddOpen({ petId: pet.id, item: WEIGHT_CODE, entry: "weight_suggest" })
+            }
           />
         )}
       </ScreenBody>
@@ -265,7 +276,7 @@ function TaskList({
   onWeigh: (pet: Pet) => void;
 }) {
   const [showFinished, setShowFinished] = useState(false);
-  const { data, isPending, isError, refetch } = useQuery(
+  const { data, isPending, isError, error, refetch } = useQuery(
     todayQueries.byDate(date, petId ?? undefined),
   );
   // 체크한 할 일이 완료·건너뜀으로 옮겨 갈 때 목록이 부드럽게 줄어들게 (상태 묶음이 바뀌면 다음 그리기에 애니메이션)
@@ -277,7 +288,7 @@ function TaskList({
   }
 
   if (isPending) return <TaskSkeleton />;
-  if (isError) return <LoadError onRetry={() => refetch()} />;
+  if (isError) return <LoadError screen="home" error={error} onRetry={() => refetch()} />;
 
   if (mode === "future") {
     return (
@@ -418,12 +429,12 @@ function PastDay({
   onAdd: () => void;
 }) {
   const [viewing, setViewing] = useState<CareRecord | null>(null);
-  const { data, isPending, isError, refetch } = useQuery(
+  const { data, isPending, isError, error, refetch } = useQuery(
     recordQueries.list({ from: date, to: date, petId: petId ?? undefined, limit: 100 }),
   );
 
   if (isPending) return <TaskSkeleton />;
-  if (isError) return <LoadError onRetry={() => refetch()} />;
+  if (isError) return <LoadError screen="home" error={error} onRetry={() => refetch()} />;
 
   return (
     <View style={styles.section}>

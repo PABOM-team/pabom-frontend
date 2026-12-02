@@ -3,6 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { track } from "@pabom/core/analytics/analytics";
 import { onSessionExpired } from "@pabom/core/api/session";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 
@@ -13,7 +14,14 @@ export function SessionExpiredDialog() {
   const pathname = usePathname();
   const queryClient = useQueryClient();
 
-  useEffect(() => onSessionExpired(() => setOpen(true)), []);
+  useEffect(
+    () =>
+      onSessionExpired(() => {
+        track("app_problem", { kind: "session_expired" });
+        setOpen(true);
+      }),
+    [],
+  );
 
   return (
     <ConfirmDialog

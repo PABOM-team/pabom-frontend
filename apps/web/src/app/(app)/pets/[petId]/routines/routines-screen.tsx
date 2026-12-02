@@ -13,7 +13,7 @@ import { SEX_SYMBOL, SPECIES_LABEL } from "@pabom/core/domain/pet";
 import { feedRoutineToAsk, type Routine } from "@pabom/core/domain/routine";
 import { isKnownStage } from "@pabom/core/domain/species";
 import { Button } from "@/shared/ui/button";
-import { Avatar, Skeleton, StateMessage } from "@/shared/ui/display";
+import { Avatar, Skeleton, StateMessage, TrackLoadFail } from "@/shared/ui/display";
 import { PencilIcon } from "@/shared/ui/icons";
 import { Screen, ScreenBody, ScreenFooter } from "@/shared/ui/screen";
 import { TopBar } from "@/shared/ui/top-bar";
@@ -75,16 +75,19 @@ export function RoutinesScreen() {
             <Skeleton className="h-60" />
           </div>
         ) : detail.isError || routines.isError || !pet ? (
-          <StateMessage
-            title="체크 리스트를 불러오지 못했어요"
-            action={{
-              label: "다시 시도",
-              onClick: () => {
-                void detail.refetch();
-                void routines.refetch();
-              },
-            }}
-          />
+          <>
+            <TrackLoadFail screen="pet_routines" error={detail.error ?? routines.error} />
+            <StateMessage
+              title="체크 리스트를 불러오지 못했어요"
+              action={{
+                label: "다시 시도",
+                onClick: () => {
+                  void detail.refetch();
+                  void routines.refetch();
+                },
+              }}
+            />
+          </>
         ) : (
           <>
             <div className="flex flex-col gap-1.5 pt-1 pb-2 pl-1">
@@ -144,7 +147,10 @@ export function RoutinesScreen() {
             )}
 
             <p className="text-body-md font-medium text-muted-foreground">
-              <Link href={`/settings/guidelines/${pet.speciesId}?petId=${pet.id}`} className="text-primary">
+              <Link
+                href={`/settings/guidelines/${pet.speciesId}?petId=${pet.id}`}
+                className="text-primary"
+              >
                 관리 가이드라인 보기 ›
               </Link>{" "}
               · {CARE_DISCLAIMER}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { useAppProblem } from "@/shared/lib/use-app-problem";
 import { ExclamationIcon } from "./icons";
 
 const subscribe = (callback: () => void) => {
@@ -19,7 +20,11 @@ export function OfflineBanner() {
     () => navigator.onLine,
     () => true,
   );
-  if (online) return null;
+  return online ? null : <OfflineBar />;
+}
+
+function OfflineBar() {
+  useAppProblem("offline");
   return (
     <div
       role="status"

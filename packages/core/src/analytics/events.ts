@@ -41,6 +41,12 @@ export const EVENTS = {
   record_delete: ["care_item"],
   record_restore: ["care_item"],
   photo_add: ["purpose", "photo_source", "result", "reason"],
+  // 문제: 화면 데이터를 못 불러옴, 오프라인·세션 만료·없는 주소·오류 화면
+  load_fail: ["screen", "reason"],
+  app_problem: ["kind"],
+  // 홈 둘러보기
+  home_date_move: ["to", "via"],
+  home_pet_filter: ["filter"],
   // 알림은 앱만 보낸다. 웹 푸시는 아직 쓰는 화면이 없다
   push_permission_result: ["result", "entry"],
   push_open: [],
@@ -60,13 +66,7 @@ type ParamValues = {
   result: "needs_agreement" | "member" | "granted" | "denied" | "ok" | "fail";
   reason: string;
   entry:
-    | "onboarding"
-    | "in_app"
-    | "register"
-    | "settings"
-    | "home_add"
-    | "past_day"
-    | "weight_suggest";
+    "onboarding" | "in_app" | "register" | "settings" | "home_add" | "past_day" | "weight_suggest";
   step_name: "group" | "species" | "basic" | RecordStep;
   species: SpeciesId;
   stage_known: YesNo;
@@ -85,7 +85,12 @@ type ParamValues = {
   duration_sec: number;
   skip_reason: SkipReasonCode | "none";
   postpone_days: number;
-  via: "chip" | "calendar";
+  via: "chip" | "calendar" | "strip" | "swipe" | "today_button";
+  /** 화면 이름(screens.ts). 창은 *_sheet */
+  screen: string;
+  kind: "offline" | "session_expired" | "not_found" | "error_screen";
+  to: "past" | "today" | "future";
+  filter: "all" | "pet";
   preset_pet: YesNo;
   backdated: YesNo;
   purpose: "record" | "pet";
@@ -123,10 +128,7 @@ type OptionalOf<E extends EventName> = E extends keyof typeof OPTIONAL_PARAMS
   ? (typeof OPTIONAL_PARAMS)[E][number]
   : never;
 
-export type EventParams<E extends EventName> = Omit<
-  Pick<ParamValues, ParamOf<E>>,
-  OptionalOf<E>
-> &
+export type EventParams<E extends EventName> = Omit<Pick<ParamValues, ParamOf<E>>, OptionalOf<E>> &
   Partial<Pick<ParamValues, OptionalOf<E> & ParamOf<E>>>;
 
 /** 사람에 붙는 값. 이탈한 사람과 남은 사람을 나눠 보는 데 쓴다 */

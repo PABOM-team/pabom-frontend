@@ -8,8 +8,11 @@ import { durationSec, yesNo } from "./values";
  * 저장에 성공하면 닫혀도 이탈로 세지 않는다
  */
 export function createCompleteAttempt(clock: () => number = Date.now) {
-  let current: { params: EventParams<"task_complete_start">; openedAt: number; dirty: boolean } | null =
-    null;
+  let current: {
+    params: EventParams<"task_complete_start">;
+    openedAt: number;
+    dirty: boolean;
+  } | null = null;
 
   return {
     open(params: EventParams<"task_complete_start">) {

@@ -86,7 +86,12 @@ export function PetDetailScreen() {
     return (
       <Screen>
         <TopBar fallbackHref="/pets" />
-        <LoadError className="flex-1 justify-center" onRetry={() => refetch()} />
+        <LoadError
+          screen="pet_detail"
+          error={error}
+          className="flex-1 justify-center"
+          onRetry={() => refetch()}
+        />
       </Screen>
     );
   }

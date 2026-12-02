@@ -126,7 +126,11 @@ export function SpeciesGuidelineScreen() {
         {table.isPending || !species ? (
           <Skeleton height={320} style={{ borderRadius: radius["2xl"] }} />
         ) : table.isError ? (
-          <LoadError onRetry={() => void table.refetch()} />
+          <LoadError
+            screen="guideline_detail"
+            error={table.error}
+            onRetry={() => void table.refetch()}
+          />
         ) : (
           <>
             <View accessibilityRole="tablist" style={styles.tabs}>

@@ -1,5 +1,6 @@
 import { router } from "expo-router";
 import { getStoredAccount } from "@pabom/core/api/session";
+import { useAppProblem } from "@/shared/lib/use-app-problem";
 import { StateMessage } from "@/shared/ui/display";
 import { Screen, ScreenCenter } from "@/shared/ui/screen";
 import { semantic } from "@/shared/ui/theme";
@@ -9,6 +10,7 @@ import { semantic } from "@/shared/ui/theme";
  * 로그인하지 않은 사람은 버튼이 '처음으로'
  */
 export default function NotFoundScreen() {
+  useAppProblem("not_found");
   const loggedIn = Boolean(getStoredAccount());
   return (
     <Screen style={{ backgroundColor: semantic.screen }}>

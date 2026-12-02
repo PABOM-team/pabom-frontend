@@ -70,6 +70,7 @@ export function EditRecordSheet({
     data: record,
     isPending,
     isError,
+    error: loadError,
     refetch,
   } = useQuery({
     ...recordQueries.detail(recordId ?? ""),
@@ -106,11 +107,7 @@ export function EditRecordSheet({
   const refresh = () => invalidateCareData(queryClient);
 
   const careItemOf = (target: CareRecord | undefined) => careItemValue(target?.careItem ?? "");
-  const recordFail = (
-    action: "edit" | "delete" | "restore",
-    careItem: string,
-    error: unknown,
-  ) =>
+  const recordFail = (action: "edit" | "delete" | "restore", careItem: string, error: unknown) =>
     track("save_fail", {
       target: "record",
       action,
@@ -242,7 +239,7 @@ export function EditRecordSheet({
             <Spinner />
           </div>
         ) : isError || !record || !draft ? (
-          <LoadError onRetry={() => refetch()} />
+          <LoadError screen="record_edit_sheet" error={loadError} onRetry={() => refetch()} />
         ) : (
           <StepView key={record.id}>
             {kind === "intake" && record.type === "done" ? (

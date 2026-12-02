@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
+import { useLoadFail } from "@/shared/lib/use-load-fail";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "./button";
 import { ChevronDownIcon, ChevronUpIcon, ExclamationCircleIcon } from "./icons";
@@ -480,7 +481,19 @@ export function Segmented<T extends string>({
 }
 
 /** 불러오기 실패 (Figma 데이터 상태 · 화면 오류) */
-export function LoadError({ onRetry, className }: { onRetry: () => void; className?: string }) {
+export function LoadError({
+  onRetry,
+  className,
+  screen,
+  error,
+}: {
+  onRetry: () => void;
+  className?: string;
+  /** 이용 통계에 남길 화면 이름 (screens.ts). 창은 *_sheet */
+  screen: string;
+  error?: unknown;
+}) {
+  useLoadFail(screen, error);
   return (
     <StateMessage
       compact
@@ -592,4 +605,10 @@ export function Collapsible({
 /** 목록 구분선 (gray-200) */
 export function Divider({ className }: { className?: string }) {
   return <div aria-hidden className={cn("h-px shrink-0 bg-border", className)} />;
+}
+
+/** LoadError 가 아닌 실패 화면에서 load_fail 만 남긴다 */
+export function TrackLoadFail({ screen, error }: { screen: string; error?: unknown }) {
+  useLoadFail(screen, error);
+  return null;
 }

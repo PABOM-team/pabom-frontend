@@ -63,7 +63,11 @@ it("식별값 초기화를 전송기에 넘긴다", () => {
 it("값이 undefined 인 속성은 보내지 않는다", () => {
   const transport = recorder();
   configureAnalytics(transport);
-  track("record_add", { care_item: "FEED", pet_count: 1, ...({ extra: undefined } as object) } as never);
+  track("record_add", {
+    care_item: "FEED",
+    pet_count: 1,
+    ...({ extra: undefined } as object),
+  } as never);
   expect(Object.keys(transport.event.mock.calls[0]![1])).not.toContain("extra");
 });
 

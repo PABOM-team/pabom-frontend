@@ -79,7 +79,7 @@ export function PetRecordsScreen() {
         <div
           role="group"
           aria-label="기록 종류"
-          className="scrollbar-none -mx-4 flex gap-1.5 overflow-x-auto px-4"
+          className="-mx-4 scrollbar-none flex gap-1.5 overflow-x-auto px-4"
         >
           {[[null, "전체"] as const, ...chips].map(([code, label]) => {
             const selected = code === careItem;
@@ -221,14 +221,16 @@ function RecordList({
       </div>
     );
   }
-  if (query.isError) return <LoadError onRetry={() => query.refetch()} />;
+  if (query.isError) {
+    return <LoadError screen="pet_records" error={query.error} onRetry={() => query.refetch()} />;
+  }
 
   const months = groupByMonth(query.data.pages.flatMap((p) => p.items));
 
   return (
     <main
       onScroll={onScroll}
-      className="flex min-h-0 flex-1 animate-in flex-col gap-5 overflow-y-auto *:shrink-0 overscroll-contain px-4 pt-2.5 pb-10 duration-250 ease-out fade-in-0 slide-in-from-bottom-2"
+      className="flex min-h-0 flex-1 animate-in flex-col gap-5 overflow-y-auto overscroll-contain px-4 pt-2.5 pb-10 duration-250 ease-out fade-in-0 slide-in-from-bottom-2 *:shrink-0"
     >
       {months.length === 0 ? (
         <StateMessage compact icon={null} title="기록이 없어요" className="pt-20" />
@@ -301,7 +303,12 @@ function MonthSheet({
       title="어느 달로 갈까요?"
       description="기록이 있는 달만 고를 수 있어요"
       footer={
-        <Button variant="secondary" size="xl" className="flex-1" onClick={() => onOpenChange(false)}>
+        <Button
+          variant="secondary"
+          size="xl"
+          className="flex-1"
+          onClick={() => onOpenChange(false)}
+        >
           닫기
         </Button>
       }

@@ -64,6 +64,10 @@ it("1·2차 설계의 이벤트가 정해진 속성으로 있다", () => {
     record_delete: ["care_item"],
     record_restore: ["care_item"],
     photo_add: ["purpose", "photo_source", "result", "reason"],
+    load_fail: ["screen", "reason"],
+    app_problem: ["kind"],
+    home_date_move: ["to", "via"],
+    home_pet_filter: ["filter"],
     push_permission_result: ["result", "entry"],
     push_open: [],
   });

@@ -119,7 +119,13 @@ it("오늘 할 일을 개체 상세에서 완료", async () => {
     expect(sent()).toEqual([
       [
         "task_complete",
-        { care_item: "MISTING", source: "pet_detail", overdue: "no", input: "check", has_memo: "no" },
+        {
+          care_item: "MISTING",
+          source: "pet_detail",
+          overdue: "no",
+          input: "check",
+          has_memo: "no",
+        },
       ],
     ]),
   );

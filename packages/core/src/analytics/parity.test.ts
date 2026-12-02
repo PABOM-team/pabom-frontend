@@ -38,6 +38,10 @@ const CALLS: Record<EventName, { call: string; mobileOnly?: true }> = {
   record_delete: { call: 'track("record_delete"' },
   record_restore: { call: 'track("record_restore"' },
   photo_add: { call: 'track("photo_add"' },
+  load_fail: { call: 'track("load_fail"' },
+  app_problem: { call: 'track("app_problem"' },
+  home_date_move: { call: 'track("home_date_move"' },
+  home_pet_filter: { call: 'track("home_pet_filter"' },
   push_permission_result: { call: "trackPushPermission(next", mobileOnly: true },
   push_open: { call: "trackPushOpen(notification.", mobileOnly: true },
 };

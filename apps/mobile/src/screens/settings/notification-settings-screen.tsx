@@ -22,7 +22,7 @@ const TIME_OPTIONS = reminderTimeOptions();
  */
 export function NotificationSettingsScreen() {
   const reminder = useCareReminder();
-  const { isPending, isError, refetch } = reminder.query;
+  const { isPending, isError, error, refetch } = reminder.query;
   const [timeOpen, setTimeOpen] = useState(false);
 
   return (
@@ -53,7 +53,11 @@ export function NotificationSettingsScreen() {
           <Skeleton height={124} style={{ borderRadius: radius["2xl"] }} />
         ) : isError ? (
           <Group style={styles.error}>
-            <LoadError onRetry={() => void refetch()} />
+            <LoadError
+              screen="settings_notifications"
+              error={error}
+              onRetry={() => void refetch()}
+            />
           </Group>
         ) : (
           <Group>

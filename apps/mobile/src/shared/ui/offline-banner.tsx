@@ -1,6 +1,7 @@
 import { useNetworkState } from "expo-network";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAppProblem } from "@/shared/lib/use-app-problem";
 import { ExclamationIcon } from "./icons";
 import { Text } from "./text";
 import { alpha, colors, semantic, spacing } from "./theme";
@@ -23,6 +24,7 @@ export function OfflineBanner() {
 }
 
 function Banner() {
+  useAppProblem("offline");
   return (
     <View style={styles.banner} accessibilityRole="alert">
       <View style={styles.left}>

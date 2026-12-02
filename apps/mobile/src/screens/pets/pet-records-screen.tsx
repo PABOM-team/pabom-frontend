@@ -233,7 +233,9 @@ function RecordList({
       </View>
     );
   }
-  if (query.isError) return <LoadError onRetry={() => query.refetch()} />;
+  if (query.isError) {
+    return <LoadError screen="pet_records" error={query.error} onRetry={() => query.refetch()} />;
+  }
 
   const months = groupByMonth(query.data.pages.flatMap((p) => p.items));
 

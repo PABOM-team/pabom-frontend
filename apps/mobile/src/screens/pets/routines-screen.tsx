@@ -11,7 +11,7 @@ import { SEX_SYMBOL, SPECIES_LABEL } from "@pabom/core/domain/pet";
 import { feedRoutineToAsk, type Routine } from "@pabom/core/domain/routine";
 import { isKnownStage } from "@pabom/core/domain/species";
 import { Button } from "@/shared/ui/button";
-import { Avatar, Skeleton, StateMessage } from "@/shared/ui/display";
+import { Avatar, Skeleton, StateMessage, TrackLoadFail } from "@/shared/ui/display";
 import { PencilIcon } from "@/shared/ui/icons";
 import { Screen, ScreenBody, ScreenFooter } from "@/shared/ui/screen";
 import { Text } from "@/shared/ui/text";
@@ -78,16 +78,19 @@ export function RoutinesScreen() {
             <Skeleton height={240} />
           </View>
         ) : detail.isError || routines.isError || !pet ? (
-          <StateMessage
-            title="체크 리스트를 불러오지 못했어요"
-            action={{
-              label: "다시 시도",
-              onPress: () => {
-                void detail.refetch();
-                void routines.refetch();
-              },
-            }}
-          />
+          <>
+            <TrackLoadFail screen="pet_routines" error={detail.error ?? routines.error} />
+            <StateMessage
+              title="체크 리스트를 불러오지 못했어요"
+              action={{
+                label: "다시 시도",
+                onPress: () => {
+                  void detail.refetch();
+                  void routines.refetch();
+                },
+              }}
+            />
+          </>
         ) : (
           <>
             <View style={styles.heading}>

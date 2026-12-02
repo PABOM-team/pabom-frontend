@@ -13,6 +13,8 @@ import { useDefaultFoodNameResolver, useFeedResultSetResolver } from "@/entities
 import { SuggestionCard, TaskCard, TaskGroup, todayQueries } from "@/entities/task";
 import { AddRecordSheet, EditRecordSheet } from "@/features/record-editor";
 import { useTaskActions } from "@/features/task-actions";
+import { track } from "@pabom/core/analytics/analytics";
+import type { EventParams } from "@pabom/core/analytics/events";
 import { isWeightItem, WEIGHT_CODE } from "@pabom/core/domain/care";
 import type { Pet } from "@pabom/core/domain/pet";
 import { isKnownStage, type FeedResultSet, type SpeciesId } from "@pabom/core/domain/species";
@@ -84,11 +86,15 @@ export function HomeScreen() {
     onEditRoutine: (task) => router.push(`/pets/${task.petId}/routines?edit=${task.routineId}`),
   });
 
-  const select = (ymd: string) => {
+  const select = (ymd: string, via: EventParams<"home_date_move">["via"]) => {
+    track("home_date_move", {
+      to: ymd === today ? "today" : ymd < today ? "past" : "future",
+      via,
+    });
     setSelected(ymd);
     setWeekStart(weekStartOf(ymd));
   };
-  const moveWeek = (days: number) => select(toYmd(addDays(fromYmd(selected), days)));
+  const moveWeek = (days: number) => select(toYmd(addDays(fromYmd(selected), days)), "swipe");
 
   const mode = selected === today ? "today" : selected < today ? "past" : "future";
   const noPets = pets.data?.length === 0;
@@ -116,7 +122,7 @@ export function HomeScreen() {
             <button
               type="button"
               aria-label="오늘로 돌아가기"
-              onClick={() => select(today)}
+              onClick={() => select(today, "today_button")}
               className={cn(headerButton, "h-8 px-3.5 text-body-md font-medium text-primary")}
             >
               오늘로
@@ -141,13 +147,16 @@ export function HomeScreen() {
           selected={selected}
           today={today}
           marked={marked}
-          onSelect={select}
+          onSelect={(ymd) => select(ymd, "strip")}
           onSwipe={(direction) => moveWeek(direction * 7)}
         />
         <PetFilterRow
           pets={pets.data ?? []}
           selected={petId}
-          onSelect={setPetId}
+          onSelect={(next) => {
+            track("home_pet_filter", { filter: next ? "pet" : "all" });
+            setPetId(next);
+          }}
           loading={pets.isPending}
         />
 
@@ -185,7 +194,9 @@ export function HomeScreen() {
             feedResultSetFor={feedResultSetFor}
             foodNameFor={foodNameFor}
             suggestions={mode === "today" ? stageUnknownPets : []}
-            onWeigh={(pet) => setAddOpen({ petId: pet.id, item: WEIGHT_CODE, entry: "weight_suggest" })}
+            onWeigh={(pet) =>
+              setAddOpen({ petId: pet.id, item: WEIGHT_CODE, entry: "weight_suggest" })
+            }
           />
         )}
       </ScreenBody>
@@ -244,12 +255,12 @@ function TaskList({
   onWeigh: (pet: Pet) => void;
 }) {
   const [showFinished, setShowFinished] = useState(false);
-  const { data, isPending, isError, refetch } = useQuery(
+  const { data, isPending, isError, error, refetch } = useQuery(
     todayQueries.byDate(date, petId ?? undefined),
   );
 
   if (isPending) return <TaskSkeleton />;
-  if (isError) return <LoadError onRetry={() => refetch()} />;
+  if (isError) return <LoadError screen="home" error={error} onRetry={() => refetch()} />;
 
   if (mode === "future") {
     return (
@@ -384,12 +395,12 @@ function PastDay({
   onAdd: () => void;
 }) {
   const [viewing, setViewing] = useState<CareRecord | null>(null);
-  const { data, isPending, isError, refetch } = useQuery(
+  const { data, isPending, isError, error, refetch } = useQuery(
     recordQueries.list({ from: date, to: date, petId: petId ?? undefined, limit: 100 }),
   );
 
   if (isPending) return <TaskSkeleton />;
-  if (isError) return <LoadError onRetry={() => refetch()} />;
+  if (isError) return <LoadError screen="home" error={error} onRetry={() => refetch()} />;
 
   return (
     <section className="flex flex-col gap-3">

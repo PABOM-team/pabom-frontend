@@ -31,7 +31,7 @@ const matches = (pet: Pet, query: string) => {
 /** SCR-P01 내 개체 목록. 2열 사진 · 등록순 · 돋보기로 이름·종 찾기 · 많으면 종 칩 */
 export function PetsScreen() {
   const species = useSpeciesMap();
-  const { data, isPending, isError, refetch } = useQuery(petQueries.list());
+  const { data, isPending, isError, error, refetch } = useQuery(petQueries.list());
   const [speciesFilter, setSpeciesFilter] = useState<SpeciesId | null>(null);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
@@ -63,7 +63,7 @@ export function PetsScreen() {
   );
 
   const header = searching ? (
-    <div className="flex min-h-13 animate-in items-center gap-1.5 pb-2 duration-250 ease-out fade-in-0 slide-in-from-top-1.5">
+    <div className="slide-in-from-top-1.5 flex min-h-13 animate-in items-center gap-1.5 pb-2 duration-250 ease-out fade-in-0">
       <label className="flex h-11 flex-1 items-center gap-2 rounded-lg bg-card px-3">
         <SearchIcon className="size-5 shrink-0 text-subtle-foreground" />
         <input
@@ -132,7 +132,9 @@ export function PetsScreen() {
         </div>
       );
     }
-    if (isError) return <LoadError onRetry={() => refetch()} className="pt-32" />;
+    if (isError) {
+      return <LoadError screen="pets" error={error} onRetry={() => refetch()} className="pt-32" />;
+    }
     if (pets.length === 0) {
       return (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 pb-15 text-center">
@@ -162,7 +164,9 @@ export function PetsScreen() {
         return (
           <div className="flex flex-col items-center gap-1.5 pt-30 text-center">
             <p className="text-title-xs font-bold text-foreground">{`'${q}'와 맞는 개체가 없어요`}</p>
-            <p className="text-body-xl text-muted-foreground">이름이나 종 이름을 다시 확인해 주세요</p>
+            <p className="text-body-xl text-muted-foreground">
+              이름이나 종 이름을 다시 확인해 주세요
+            </p>
           </div>
         );
       }
@@ -178,7 +182,7 @@ export function PetsScreen() {
     return (
       <>
         {showChips ? (
-          <div className="scrollbar-none -mr-4 flex gap-2 overflow-x-auto pr-4">
+          <div className="-mr-4 scrollbar-none flex gap-2 overflow-x-auto pr-4">
             {[null, ...speciesIds].map((id) => {
               const selected = id === speciesFilter;
               const count = id ? pets.filter((p) => p.speciesId === id).length : pets.length;
@@ -213,7 +217,7 @@ export function PetsScreen() {
     <Screen>
       <main
         className={cn(
-          "flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain *:shrink-0 px-4 pt-[calc(4px+env(safe-area-inset-top))] pb-6",
+          "flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-4 pt-[calc(4px+env(safe-area-inset-top))] pb-6 *:shrink-0",
         )}
       >
         {header}

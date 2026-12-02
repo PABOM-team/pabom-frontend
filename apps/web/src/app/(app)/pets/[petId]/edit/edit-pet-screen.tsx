@@ -25,7 +25,12 @@ export function EditPetScreen() {
     return (
       <Screen>
         <TopBar leading="close" title="개체 정보 수정" fallbackHref="/pets" />
-        <LoadError className="flex-1 justify-center" onRetry={() => refetch()} />
+        <LoadError
+          screen="pet_edit"
+          error={error}
+          className="flex-1 justify-center"
+          onRetry={() => refetch()}
+        />
       </Screen>
     );
   }

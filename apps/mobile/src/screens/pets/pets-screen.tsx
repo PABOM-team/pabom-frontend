@@ -51,7 +51,7 @@ export function PetsScreen() {
   const tabBarInset = useTabBarInset();
   const { width } = useWindowDimensions();
   const cellWidth = (width - GUTTER * 2 - COLUMN_GAP) / 2;
-  const { data, isPending, isError, refetch } = useQuery(petQueries.list());
+  const { data, isPending, isError, error, refetch } = useQuery(petQueries.list());
   const [speciesFilter, setSpeciesFilter] = useState<SpeciesId | null>(null);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
@@ -179,7 +179,16 @@ export function PetsScreen() {
         </View>
       );
     }
-    if (isError) return <LoadError onRetry={() => refetch()} style={{ paddingTop: 128 }} />;
+    if (isError) {
+      return (
+        <LoadError
+          screen="pets"
+          error={error}
+          onRetry={() => refetch()}
+          style={{ paddingTop: 128 }}
+        />
+      );
+    }
     if (pets.length === 0) {
       return (
         <View style={styles.empty}>

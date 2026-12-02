@@ -127,7 +127,11 @@ export function SpeciesGuidelineScreen() {
         {table.isPending || !species ? (
           <Skeleton height={320} className="rounded-2xl" />
         ) : table.isError ? (
-          <LoadError onRetry={() => void table.refetch()} />
+          <LoadError
+            screen="guideline_detail"
+            error={table.error}
+            onRetry={() => void table.refetch()}
+          />
         ) : (
           <>
             <div role="tablist" aria-label="생애 단계" className="flex rounded-lg bg-border p-1">

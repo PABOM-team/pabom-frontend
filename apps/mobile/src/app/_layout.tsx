@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { Animated, Platform, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { track } from "@pabom/core/analytics/analytics";
 import { trackScreen } from "@pabom/core/analytics/analytics";
 import { appEnvOf } from "@pabom/core/analytics/values";
 import { getQueryClient } from "@pabom/core/api/query-client";
@@ -148,7 +149,14 @@ function SessionExpiredDialog() {
   const pathname = usePathname();
   const queryClient = useQueryClient();
 
-  useEffect(() => onSessionExpired(() => setOpen(true)), []);
+  useEffect(
+    () =>
+      onSessionExpired(() => {
+        track("app_problem", { kind: "session_expired" });
+        setOpen(true);
+      }),
+    [],
+  );
 
   return (
     <ConfirmDialog

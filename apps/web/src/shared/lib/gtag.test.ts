@@ -110,6 +110,13 @@ describe("createGtagTransport", () => {
     ]);
   });
 
+  it("사용자 속성은 user_properties 로 보낸다", () => {
+    const { gtag, transport } = make();
+    gtag.mockClear();
+    transport.userProperty("reminder_on", "yes");
+    expect(gtag).toHaveBeenCalledWith("set", "user_properties", { reminder_on: "yes" });
+  });
+
   it("탈퇴하면 다음에 지우라는 표시를 남긴다", () => {
     const { storage, transport } = make();
     transport.reset();

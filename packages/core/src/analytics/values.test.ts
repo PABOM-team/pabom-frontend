@@ -1,5 +1,16 @@
 import { expect, it } from "vitest";
-import { appEnvOf, careItemValue, failReason, isTaskOverdue, yesNo } from "./values";
+import {
+  appEnvOf,
+  careItemValue,
+  daysSince,
+  durationSec,
+  failReason,
+  isTaskOverdue,
+  petCountBand,
+  reminderTimeValue,
+  skipReasonValue,
+  yesNo,
+} from "./values";
 
 it("참·거짓은 웹과 앱이 같은 글자로 보낸다", () => {
   expect([yesNo(true), yesNo(false)]).toEqual(["yes", "no"]);
@@ -33,4 +44,45 @@ it("운영 API 주소만 prod 다", () => {
   ["https://dev.api.pabom.app", "", "http://localhost:3000"].forEach((url) =>
     expect(appEnvOf(url)).toBe("dev"),
   );
+});
+
+it.each([
+  [0, 1000, 1],
+  [0, 400, 0],
+  [5000, 0, 0],
+  [0, 2_000_000, 1800],
+])("걸린 시간 durationSec(%i, %i) = %i 초", (start, end, sec) => {
+  expect(durationSec(start, end)).toBe(sec);
+});
+
+it.each([
+  [0, "0"],
+  [1, "1"],
+  [2, "2-3"],
+  [3, "2-3"],
+  [4, "4+"],
+  [12, "4+"],
+] as const)("개체 %i 마리는 %s 구간", (count, band) => {
+  expect(petCountBand(count)).toBe(band);
+});
+
+it("건너뛰기 이유는 칩 코드만 보낸다", () => {
+  expect(skipReasonValue("일정이 맞지 않음")).toBe("SCHEDULE");
+  expect(skipReasonValue("개체 상태를 보고 쉬기로 함")).toBe("PET_CONDITION");
+  expect(skipReasonValue("기타")).toBe("OTHER");
+  expect(skipReasonValue(null)).toBe("none");
+  expect(skipReasonValue("콩이가 아파서")).toBe("none");
+});
+
+it("가입 후 지난 날 수", () => {
+  const now = Date.parse("2026-12-10T12:00:00+09:00");
+  expect(daysSince("2026-12-01T13:00:00+09:00", now)).toBe(8);
+  expect(daysSince("2026-12-11T00:00:00+09:00", now)).toBe(0);
+  expect(daysSince("x", now)).toBe(0);
+});
+
+it("알림 시각은 시:분만", () => {
+  expect(reminderTimeValue("21:30:00")).toBe("21:30");
+  expect(reminderTimeValue("09:00")).toBe("09:00");
+  expect(reminderTimeValue("9시")).toBe("other");
 });

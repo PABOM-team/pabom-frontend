@@ -49,6 +49,7 @@ beforeEach(() => {
     event: (name, params) => void log.push([name, params]),
     screen: () => undefined,
     reset: () => undefined,
+    userProperty: () => undefined,
   });
   // 앞 테스트에서 열린 시도를 닫아 둔다
   loginAttempt.abandon();

@@ -48,7 +48,7 @@ describe("trackScreen", () => {
 
   const start = () => {
     const screen = vi.fn();
-    configureAnalytics({ event: vi.fn(), screen, reset: vi.fn() });
+    configureAnalytics({ event: vi.fn(), screen, reset: vi.fn(), userProperty: vi.fn() });
     return screen;
   };
 

@@ -1,5 +1,5 @@
 import { env } from "../config/env";
-import type { EventName, EventParams } from "./events";
+import type { EventName, EventParams, UserProperty, UserPropertyValue } from "./events";
 import { screenOf } from "./screens";
 import { appEnvOf } from "./values";
 
@@ -12,6 +12,8 @@ export type AnalyticsTransport = {
   screen(screen: Screen | null): void;
   /** 기기 식별값을 새로 만든다 (탈퇴) */
   reset(): void;
+  /** 사람에 붙는 값 */
+  userProperty(name: string, value: string): void;
 };
 
 /** GA 속성 값 한도. 넘는 값은 GA 가 버리므로 미리 자른다 */
@@ -19,11 +21,14 @@ const VALUE_MAX = 100;
 
 let transport: AnalyticsTransport | undefined;
 let lastPathname: string | undefined;
+/** 마지막으로 보낸 사용자 속성. 목록을 다시 받을 때마다 같은 값을 또 보내지 않는다 */
+let sentProperties = new Map<string, string>();
 
 /** 전송기를 끼운다. 끼우지 않으면(수집이 꺼진 환경) 모든 함수가 아무 일도 하지 않는다 */
 export function configureAnalytics(next: AnalyticsTransport | undefined) {
   transport = next;
   lastPathname = undefined;
+  sentProperties = new Map();
 }
 
 /** 분석이 실패해도(광고 차단 등) 로그인·저장은 그대로 되어야 한다 */
@@ -41,10 +46,9 @@ const clip = (value: string | number) =>
 
 export function track<E extends EventName>(name: E, params: EventParams<E>) {
   attempt((to) => {
-    const entries = Object.entries<string | number>(params).map(([key, value]) => [
-      key,
-      clip(value),
-    ]);
+    const entries = Object.entries<string | number | undefined>(params)
+      .filter((entry): entry is [string, string | number] => entry[1] !== undefined)
+      .map(([key, value]) => [key, clip(value)]);
     to.event(name, { ...Object.fromEntries(entries), app_env: appEnvOf(env.apiBaseUrl) });
   });
 }
@@ -59,5 +63,16 @@ export function trackScreen(pathname: string) {
 }
 
 export function resetAnalytics() {
-  attempt((to) => to.reset());
+  attempt((to) => {
+    sentProperties = new Map();
+    to.reset();
+  });
+}
+
+export function setUserProperty<P extends UserProperty>(name: P, value: UserPropertyValue<P>) {
+  attempt((to) => {
+    if (sentProperties.get(name) === value) return;
+    to.userProperty(name, value);
+    sentProperties = new Map(sentProperties).set(name, value);
+  });
 }

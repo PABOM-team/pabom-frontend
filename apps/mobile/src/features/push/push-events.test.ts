@@ -13,6 +13,7 @@ async function openApp() {
     event: (name, params) => void log.push([name, params]),
     screen: () => undefined,
     reset: () => undefined,
+    userProperty: () => undefined,
   };
   configureAnalytics(transport);
   return import("./push-events");

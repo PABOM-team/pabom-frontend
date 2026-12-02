@@ -76,6 +76,7 @@ export function createGtagTransport({
     },
     // 떠 있는 gtag 가 같은 값으로 다시 쓸 수 있어 여기서 지우지 않는다
     reset: () => storage?.setItem(RESET_KEY, "1"),
+    userProperty: (name, value) => gtag("set", "user_properties", { [name]: value }),
   };
 }
 

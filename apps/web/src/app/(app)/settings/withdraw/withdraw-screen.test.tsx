@@ -17,7 +17,12 @@ const reset = vi.fn();
 beforeEach(() => {
   reset.mockClear();
   nav.router.replace.mockClear();
-  configureAnalytics({ event: () => undefined, screen: () => undefined, reset });
+  configureAnalytics({
+    event: () => undefined,
+    screen: () => undefined,
+    reset,
+    userProperty: () => undefined,
+  });
   vi.spyOn(meApi, "get").mockReturnValue(new Promise(() => undefined));
   vi.spyOn(petsApi, "list").mockReturnValue(new Promise(() => undefined));
 });

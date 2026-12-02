@@ -3,6 +3,7 @@ import {
   configureAnalytics,
   resetAnalytics,
   track,
+  setUserProperty,
   trackScreen,
 } from "@pabom/core/analytics/analytics";
 import { startAnalytics, type Firebase } from "./analytics";
@@ -27,6 +28,7 @@ function fakeFirebase(over: Partial<Record<keyof Firebase, unknown>> = {}) {
     setAnalyticsCollectionEnabled: record("setAnalyticsCollectionEnabled"),
     setConsent: record("setConsent"),
     setDefaultEventParameters: record("setDefaultEventParameters"),
+    setUserProperty: record("setUserProperty"),
     ...over,
   } as unknown as Firebase;
   return { calls, firebase };
@@ -210,4 +212,19 @@ it("꺼짐으로 다시 부르면 앞서 끼운 전송기가 빠진다", async (
   track("welcome_view", {});
   await new Promise((resolve) => setTimeout(resolve, 5));
   expect(calls.map(([name]) => name)).not.toContain("logEvent");
+});
+
+it("사용자 속성을 Firebase 로 보낸다", async () => {
+  const { calls, firebase } = fakeFirebase();
+  start(firebase);
+  setUserProperty("reminder_on", "yes");
+  await vi.waitFor(() => expect(calls).toContainEqual(["setUserProperty", "reminder_on", "yes"]));
+});
+
+it("꺼져 있으면 사용자 속성도 보내지 않는다", async () => {
+  const { calls, firebase } = fakeFirebase();
+  start(firebase, false);
+  setUserProperty("reminder_on", "yes");
+  await Promise.resolve();
+  expect(calls.map(([name]) => name)).not.toContain("setUserProperty");
 });

@@ -49,6 +49,7 @@ async function startLogin() {
     event: (name, params) => void log.push([name, params]),
     screen: () => undefined,
     reset: () => undefined,
+    userProperty: () => undefined,
   });
   const login = await import("./login");
   loginAttempt.start("kakao");

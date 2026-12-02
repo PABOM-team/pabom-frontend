@@ -13,6 +13,7 @@ export type Firebase = Pick<App, "getApps"> &
     | "setAnalyticsCollectionEnabled"
     | "setConsent"
     | "setDefaultEventParameters"
+    | "setUserProperty"
   >;
 
 type StartOptions = {
@@ -75,6 +76,7 @@ export function startAnalytics({ enabled, appEnv, load }: StartOptions) {
       },
       // 초기화하면 이벤트 기본값도 지워진다
       reset: () => send(() => firebase.resetAnalyticsData(analytics).then(label)),
+      userProperty: (name, value) => send(() => firebase.setUserProperty(analytics, name, value)),
     });
   } catch (error) {
     configureAnalytics(undefined);

@@ -34,6 +34,7 @@ beforeEach(() => {
     event: (name, params) => void log.push([name, params]),
     screen: () => undefined,
     reset: () => undefined,
+    userProperty: () => undefined,
   });
   vi.spyOn(petsApi, "list").mockResolvedValue([pet]);
   vi.spyOn(routinesApi, "list").mockResolvedValue([routine]);

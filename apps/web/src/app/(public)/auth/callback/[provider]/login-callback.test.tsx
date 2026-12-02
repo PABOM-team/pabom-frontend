@@ -65,6 +65,7 @@ beforeEach(() => {
     event: (name, params) => void log.push([name, params]),
     screen: () => undefined,
     reset: () => undefined,
+    userProperty: () => undefined,
   });
 });
 afterEach(() => {

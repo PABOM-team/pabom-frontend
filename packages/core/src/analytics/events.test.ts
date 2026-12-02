@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { EVENTS } from "./events";
+import { EVENTS, OPTIONAL_PARAMS, USER_PROPERTIES } from "./events";
 
 /** GA·Firebase 가 스스로 쓰는 이름. 같은 이름으로 보내면 버려지거나 앱에서 예외가 난다 */
 const RESERVED = [
@@ -52,5 +52,19 @@ it("설계의 이벤트 18개가 정해진 속성으로 있다", () => {
     record_add: ["care_item", "pet_count"],
     push_permission_result: ["result", "entry"],
     push_open: [],
+  });
+});
+
+it("선택 속성은 그 이벤트의 속성이다", () => {
+  Object.entries(OPTIONAL_PARAMS).forEach(([name, optional]) => {
+    const params: readonly string[] = EVENTS[name as keyof typeof EVENTS];
+    (optional as readonly string[]).forEach((param) => expect(params).toContain(param));
+  });
+});
+
+it("사용자 속성 이름이 GA 규칙을 지킨다", () => {
+  Object.keys(USER_PROPERTIES).forEach((name) => {
+    expect(name).toMatch(/^[a-z][a-z0-9_]{0,23}$/);
+    expect(name).not.toMatch(/^(firebase_|google_|ga_)/);
   });
 });

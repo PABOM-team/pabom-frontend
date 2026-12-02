@@ -54,4 +54,27 @@ type ParamValues = {
   pet_count: number;
 };
 
-export type EventParams<E extends EventName> = Pick<ParamValues, (typeof EVENTS)[E][number]>;
+type ParamOf<E extends EventName> = (typeof EVENTS)[E][number];
+
+/** 늘 있지는 않은 속성. 값이 없으면 보내지 않는다 (예: 창 없이 완료하면 걸린 시간이 없다) */
+export const OPTIONAL_PARAMS: { readonly [E in EventName]?: readonly ParamOf<E>[] } = {};
+
+type OptionalOf<E extends EventName> = E extends keyof typeof OPTIONAL_PARAMS
+  ? NonNullable<(typeof OPTIONAL_PARAMS)[E]>[number]
+  : never;
+
+export type EventParams<E extends EventName> = Omit<
+  Pick<ParamValues, ParamOf<E>>,
+  OptionalOf<E>
+> &
+  Partial<Pick<ParamValues, OptionalOf<E> & ParamOf<E>>>;
+
+/** 사람에 붙는 값. 이탈한 사람과 남은 사람을 나눠 보는 데 쓴다 */
+export const USER_PROPERTIES = {
+  pet_count_band: ["0", "1", "2-3", "4+"],
+  reminder_on: ["yes", "no"],
+  push_allowed: ["granted", "denied", "undetermined"],
+} as const;
+
+export type UserProperty = keyof typeof USER_PROPERTIES;
+export type UserPropertyValue<P extends UserProperty> = (typeof USER_PROPERTIES)[P][number];

@@ -5,7 +5,9 @@ import Image from "next/image";
 import { useRef, useState, type ChangeEvent } from "react";
 import { speciesQueries } from "@/entities/species";
 import { filesApi } from "@pabom/core/api/endpoints";
-import { getErrorMessage } from "@pabom/core/api/errors";
+import { track } from "@pabom/core/analytics/analytics";
+import { failReason } from "@pabom/core/analytics/values";
+import { getApiError, getErrorMessage, isOfflineError } from "@pabom/core/api/errors";
 import {
   LIFE_STAGE_CHOICES,
   LIFE_STAGE_UNKNOWN,
@@ -51,14 +53,21 @@ export function PetPhotoPicker({
   const touch = useTouchDevice();
   const [uploading, setUploading] = useState(false);
 
-  const pick = async (file: File | undefined) => {
+  const pick = async (file: File | undefined, source: "library" | "camera") => {
     if (!file) return;
     setUploading(true);
     onBusyChange?.(true);
     try {
       const photo = await filesApi.upload(await resizeImage(file), "pet");
+      track("photo_add", { purpose: "pet", photo_source: source, result: "ok" });
       onChange({ fileId: photo.id, url: photo.url });
     } catch (error) {
+      track("photo_add", {
+        purpose: "pet",
+        photo_source: source,
+        result: "fail",
+        reason: failReason({ code: getApiError(error)?.code, offline: isOfflineError(error) }),
+      });
       toast(getErrorMessage(error, "사진을 올리지 못했어요."));
     } finally {
       setUploading(false);
@@ -66,8 +75,8 @@ export function PetPhotoPicker({
     }
   };
 
-  const onFile = (e: ChangeEvent<HTMLInputElement>) => {
-    void pick(e.target.files?.[0]);
+  const onFile = (source: "library" | "camera") => (e: ChangeEvent<HTMLInputElement>) => {
+    void pick(e.target.files?.[0], source);
     e.target.value = "";
   };
 
@@ -120,14 +129,14 @@ export function PetPhotoPicker({
           {frame}
         </button>
       )}
-      <input ref={inputRef} type="file" accept="image/*" hidden onChange={onFile} />
+      <input ref={inputRef} type="file" accept="image/*" hidden onChange={onFile("library")} />
       <input
         ref={cameraRef}
         type="file"
         accept="image/*"
         capture="environment"
         hidden
-        onChange={onFile}
+        onChange={onFile("camera")}
       />
     </div>
   );

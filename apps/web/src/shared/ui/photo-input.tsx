@@ -2,7 +2,10 @@
 
 import { ExclamationCircleIcon, PlusIcon } from "./icons";
 import { useEffect, useRef, useState } from "react";
+import { track } from "@pabom/core/analytics/analytics";
+import { failReason } from "@pabom/core/analytics/values";
 import { filesApi } from "@pabom/core/api/endpoints";
+import { getApiError, isOfflineError } from "@pabom/core/api/errors";
 import type { Photo } from "@pabom/core/domain/record";
 import { resizeImage } from "@/shared/lib/image";
 import { useTouchDevice } from "@/shared/lib/use-touch-device";
@@ -10,7 +13,8 @@ import { cn } from "@/shared/lib/utils";
 import { Menu } from "./menu";
 import { Spinner } from "./spinner";
 
-type Pending = { key: string; file: File; status: "uploading" | "failed" };
+type PhotoSource = "library" | "camera";
+type Pending = { key: string; file: File; source: PhotoSource; status: "uploading" | "failed" };
 
 /**
  * 사진 칸 (R03·R02). 고르면 바로 줄여서 올리고, 실패하면 그 칸에서 다시 시도한다 (C2-4).
@@ -52,10 +56,17 @@ export function PhotoInput({
     try {
       const blob = await resizeImage(item.file);
       const photo = await filesApi.upload(blob, "record");
+      track("photo_add", { purpose: "record", photo_source: item.source, result: "ok" });
       latest.current = [...latest.current, photo];
       onChange(latest.current);
       setPending((list) => list.filter((p) => p.key !== item.key));
-    } catch {
+    } catch (error) {
+      track("photo_add", {
+        purpose: "record",
+        photo_source: item.source,
+        result: "fail",
+        reason: failReason({ code: getApiError(error)?.code, offline: isOfflineError(error) }),
+      });
       // 실패는 그 칸에 '다시 시도'로 보여 준다 (C2-4)
       setPending((list) =>
         list.map((p) => (p.key === item.key ? { ...p, status: "failed" as const } : p)),
@@ -63,13 +74,14 @@ export function PhotoInput({
     }
   };
 
-  const onFiles = (files: FileList | null) => {
+  const onFiles = (files: FileList | null, source: PhotoSource) => {
     if (!files) return;
     const room = max - value.length - pending.length;
     const picked = Array.from(files).slice(0, Math.max(0, room));
     const items = picked.map((file) => ({
       key: `${file.name}-${file.lastModified}-${Math.random()}`,
       file,
+      source,
       status: "uploading" as const,
     }));
     if (!items.length) return;
@@ -164,7 +176,7 @@ export function PhotoInput({
         capture="environment"
         hidden
         onChange={(event) => {
-          onFiles(event.target.files);
+          onFiles(event.target.files, "camera");
           event.target.value = "";
         }}
       />
@@ -175,7 +187,7 @@ export function PhotoInput({
         multiple
         hidden
         onChange={(event) => {
-          onFiles(event.target.files);
+          onFiles(event.target.files, "library");
           event.target.value = "";
         }}
       />

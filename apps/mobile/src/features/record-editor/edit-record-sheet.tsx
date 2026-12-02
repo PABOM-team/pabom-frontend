@@ -5,8 +5,10 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { petQueries } from "@/entities/pet";
 import { recordQueries } from "@/entities/record";
 import { useDefaultFoodNameResolver, useFeedResultSet } from "@/entities/species";
+import { track } from "@pabom/core/analytics/analytics";
+import { careItemValue, failReason } from "@pabom/core/analytics/values";
 import { recordsApi } from "@pabom/core/api/endpoints";
-import { getErrorMessage } from "@pabom/core/api/errors";
+import { getApiError, getErrorMessage, isOfflineError } from "@pabom/core/api/errors";
 import { invalidateCareData } from "@pabom/core/api/query-keys";
 import { intakeOptionsFor, type Intake } from "@pabom/core/domain/care";
 import { MEMO_MAX, type CareRecord, type Photo } from "@pabom/core/domain/record";
@@ -111,6 +113,19 @@ export function EditRecordSheet({
 
   const refresh = () => invalidateCareData(queryClient);
 
+  const careItemOf = (target: CareRecord | undefined) => careItemValue(target?.careItem ?? "");
+  const recordFail = (
+    action: "edit" | "delete" | "restore",
+    careItem: string,
+    error: unknown,
+  ) =>
+    track("save_fail", {
+      target: "record",
+      action,
+      care_item: careItem,
+      reason: failReason({ code: getApiError(error)?.code, offline: isOfflineError(error) }),
+    });
+
   const save = useMutation({
     mutationFn: () =>
       recordsApi.update(record!, {
@@ -120,9 +135,15 @@ export function EditRecordSheet({
         memo: draft!.memo.trim() || null,
         photoFileIds: draft!.photos.map((p) => p.id),
       }),
-    onSuccess: () => onOpenChange(false),
+    onSuccess: () => {
+      track("record_edit", { care_item: careItemOf(record) });
+      onOpenChange(false);
+    },
     // 실패해도 편집 내용은 그대로 둔다
-    onError: (error) => toast(getErrorMessage(error, "정정하지 못했어요.")),
+    onError: (error) => {
+      recordFail("edit", careItemOf(record), error);
+      toast(getErrorMessage(error, "정정하지 못했어요."));
+    },
     onSettled: refresh,
   });
 
@@ -131,6 +152,8 @@ export function EditRecordSheet({
     // 백엔드가 삭제 기록을 잠시 보관(restorableUntil)하므로 토스트의 '되돌리기'로 복구한다 (API-54 restore)
     onSuccess: () => {
       const removedId = record!.id;
+      const careItem = careItemOf(record);
+      track("record_delete", { care_item: careItem });
       setConfirmDelete(false);
       onOpenChange(false);
       toast("기록을 삭제했어요", {
@@ -139,13 +162,22 @@ export function EditRecordSheet({
           onClick: () =>
             recordsApi
               .restore(removedId)
-              .then(() => toast("기록을 되돌렸어요"))
-              .catch((error) => toast(getErrorMessage(error, "되돌리지 못했어요.")))
+              .then(() => {
+                track("record_restore", { care_item: careItem });
+                toast("기록을 되돌렸어요");
+              })
+              .catch((error) => {
+                recordFail("restore", careItem, error);
+                toast(getErrorMessage(error, "되돌리지 못했어요."));
+              })
               .finally(refresh),
         },
       });
     },
-    onError: (error) => toast(getErrorMessage(error, "삭제하지 못했어요.")),
+    onError: (error) => {
+      recordFail("delete", careItemOf(record), error);
+      toast(getErrorMessage(error, "삭제하지 못했어요."));
+    },
     onSettled: refresh,
   });
 

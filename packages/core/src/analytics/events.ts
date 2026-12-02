@@ -31,7 +31,16 @@ export const EVENTS = {
   task_basis_view: ["care_item", "source"],
   // 저장·삭제·변경 실패. 화면마다 이벤트를 만들지 않고 target·action 으로 나눈다
   save_fail: ["target", "action", "care_item", "reason"],
-  record_add: ["care_item", "pet_count"],
+  // 기록 추가 창. 여는 곳(entry)마다 나눠 본다
+  record_start: ["entry", "preset_pet"],
+  record_step: ["step_name", "entry"],
+  record_add: ["care_item", "pet_count", "has_memo", "has_photo", "backdated", "duration_sec"],
+  record_exit: ["step_name", "dirty", "entry"],
+  record_add_undo: ["care_item", "pet_count"],
+  record_edit: ["care_item"],
+  record_delete: ["care_item"],
+  record_restore: ["care_item"],
+  photo_add: ["purpose", "photo_source", "result", "reason"],
   // 알림은 앱만 보낸다. 웹 푸시는 아직 쓰는 화면이 없다
   push_permission_result: ["result", "entry"],
   push_open: [],
@@ -40,16 +49,25 @@ export const EVENTS = {
 export type EventName = keyof typeof EVENTS;
 
 export type YesNo = "yes" | "no";
+/** 기록 추가 창 단계: 누구 → 무엇 → 값 */
+export type RecordStep = "who" | "what" | "value";
 /** 저장소가 막힌 브라우저에서는 가입할 때 로그인 방식을 모를 수 있다 */
 export type LoginMethod = AuthProvider | "unknown";
 
 /** 속성 값. 참·거짓은 웹과 앱의 표현이 달라 yes/no 로 보낸다 */
 type ParamValues = {
   method: LoginMethod;
-  result: "needs_agreement" | "member" | "granted" | "denied";
+  result: "needs_agreement" | "member" | "granted" | "denied" | "ok" | "fail";
   reason: string;
-  entry: "onboarding" | "in_app" | "register" | "settings";
-  step_name: "group" | "species" | "basic";
+  entry:
+    | "onboarding"
+    | "in_app"
+    | "register"
+    | "settings"
+    | "home_add"
+    | "past_day"
+    | "weight_suggest";
+  step_name: "group" | "species" | "basic" | RecordStep;
   species: SpeciesId;
   stage_known: YesNo;
   has_photo: YesNo;
@@ -68,6 +86,10 @@ type ParamValues = {
   skip_reason: SkipReasonCode | "none";
   postpone_days: number;
   via: "chip" | "calendar";
+  preset_pet: YesNo;
+  backdated: YesNo;
+  purpose: "record" | "pet";
+  photo_source: "camera" | "library";
   target: "task" | "record" | "pet" | "routine" | "reminder" | "account";
   action:
     | "complete"
@@ -93,6 +115,8 @@ type ParamOf<E extends EventName> = (typeof EVENTS)[E][number];
 export const OPTIONAL_PARAMS = {
   task_complete: ["duration_sec"],
   save_fail: ["care_item"],
+  record_add: ["duration_sec"],
+  photo_add: ["reason"],
 } as const satisfies { readonly [E in EventName]?: readonly ParamOf<E>[] };
 
 type OptionalOf<E extends EventName> = E extends keyof typeof OPTIONAL_PARAMS

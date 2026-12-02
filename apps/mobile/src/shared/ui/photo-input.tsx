@@ -1,7 +1,10 @@
 import * as ImagePicker from "expo-image-picker";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Image, Linking, Pressable, StyleSheet, View } from "react-native";
+import { track } from "@pabom/core/analytics/analytics";
+import { failReason } from "@pabom/core/analytics/values";
 import { filesApi } from "@pabom/core/api/endpoints";
+import { getApiError, isOfflineError } from "@pabom/core/api/errors";
 import type { Photo } from "@pabom/core/domain/record";
 import { resizeImage, toUploadFile } from "@/shared/lib/image";
 import { ExclamationCircleIcon, PlusIcon } from "./icons";
@@ -11,7 +14,14 @@ import { Text } from "./text";
 import { radius, semantic } from "./theme";
 
 type Picked = { uri: string; width: number; height: number };
-type Pending = { key: string; asset: Picked; status: "uploading" | "failed" };
+type Pending = {
+  key: string;
+  asset: Picked;
+  source: PhotoSource;
+  status: "uploading" | "failed";
+};
+type PhotoSource = "library" | "camera";
+type PhotoPurpose = "record" | "pet";
 
 /** 기기 사진 선택기. 취소하면 빈 목록 */
 export async function pickImages(limit: number): Promise<Picked[]> {
@@ -29,9 +39,10 @@ export async function pickImages(limit: number): Promise<Picked[]> {
  * 카메라로 한 장 찍는다 (T08-04). 취소하면 빈 목록.
  * 권한을 거부했으면 설정으로 가는 안내를 띄운다. 카메라가 없는 기기(시뮬레이터)도 안내로 끝낸다
  */
-export async function takePhoto(): Promise<Picked[]> {
+export async function takePhoto(purpose: PhotoPurpose): Promise<Picked[]> {
   const permission = await ImagePicker.requestCameraPermissionsAsync();
   if (!permission.granted) {
+    track("photo_add", { purpose, photo_source: "camera", result: "denied" });
     Alert.alert("카메라 권한이 필요해요", "설정에서 파봄의 카메라 접근을 허용해 주세요.", [
       { text: "닫기", style: "cancel" },
       { text: "설정으로 가기", onPress: () => void Linking.openSettings() },
@@ -49,9 +60,21 @@ export async function takePhoto(): Promise<Picked[]> {
 }
 
 /** 줄여서 올린다. 사진 한 장 → 서버 파일 */
-export async function uploadPicked(asset: Picked, purpose: "record" | "pet") {
-  const uri = await resizeImage(asset);
-  return filesApi.upload(toUploadFile(uri), purpose);
+export async function uploadPicked(asset: Picked, purpose: PhotoPurpose, source: PhotoSource) {
+  try {
+    const uri = await resizeImage(asset);
+    const photo = await filesApi.upload(toUploadFile(uri), purpose);
+    track("photo_add", { purpose, photo_source: source, result: "ok" });
+    return photo;
+  } catch (error) {
+    track("photo_add", {
+      purpose,
+      photo_source: source,
+      result: "fail",
+      reason: failReason({ code: getApiError(error)?.code, offline: isOfflineError(error) }),
+    });
+    throw error;
+  }
 }
 
 /**
@@ -87,7 +110,7 @@ export function PhotoInput({
   const upload = async (item: Pending) => {
     setPending((list) => list.map((p) => (p.key === item.key ? { ...p, status: "uploading" } : p)));
     try {
-      const photo = await uploadPicked(item.asset, "record");
+      const photo = await uploadPicked(item.asset, "record", item.source);
       latest.current = [...latest.current, photo];
       onChange(latest.current);
       setPending((list) => list.filter((p) => p.key !== item.key));
@@ -99,13 +122,14 @@ export function PhotoInput({
     }
   };
 
-  const pick = async (source: "library" | "camera") => {
+  const pick = async (source: PhotoSource) => {
     const room = max - value.length - pending.length;
     if (room <= 0) return;
-    const picked = source === "camera" ? await takePhoto() : await pickImages(room);
+    const picked = source === "camera" ? await takePhoto("record") : await pickImages(room);
     const items = picked.slice(0, room).map((asset) => ({
       key: `${asset.uri}-${Math.random()}`,
       asset,
+      source,
       status: "uploading" as const,
     }));
     if (!items.length) return;

@@ -51,12 +51,12 @@ export function PetPhotoPicker({
   const [uploading, setUploading] = useState(false);
 
   const pick = async (source: "library" | "camera") => {
-    const [asset] = source === "camera" ? await takePhoto() : await pickImages(1);
+    const [asset] = source === "camera" ? await takePhoto("pet") : await pickImages(1);
     if (!asset) return;
     setUploading(true);
     onBusyChange?.(true);
     try {
-      const photo = await uploadPicked(asset, "pet");
+      const photo = await uploadPicked(asset, "pet", source);
       onChange({ fileId: photo.id, url: photo.url });
     } catch (error) {
       toast(getErrorMessage(error, "사진을 올리지 못했어요."));

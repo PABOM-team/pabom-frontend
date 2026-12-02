@@ -45,7 +45,11 @@ export function HomeScreen() {
   const [selected, setSelected] = useState(today);
   const [weekStart, setWeekStart] = useState(weekStartOf(today));
   const [petId, setPetId] = useState<string | null>(null);
-  const [addOpen, setAddOpen] = useState<{ petId?: string; item?: string } | null>(null);
+  const [addOpen, setAddOpen] = useState<{
+    petId?: string;
+    item?: string;
+    entry: "home_add" | "past_day" | "weight_suggest";
+  } | null>(null);
   const [editRecordId, setEditRecordId] = useState<string | null>(null);
 
   const pets = useQuery(petQueries.list());
@@ -122,7 +126,7 @@ export function HomeScreen() {
             <button
               type="button"
               aria-label="기록 추가"
-              onClick={() => setAddOpen({ petId: petId ?? undefined })}
+              onClick={() => setAddOpen({ petId: petId ?? undefined, entry: "home_add" })}
               className={cn(headerButton, "size-10 justify-center text-primary")}
             >
               <PlusIcon className="size-5" />
@@ -170,7 +174,7 @@ export function HomeScreen() {
             petId={petId}
             feedResultSetFor={feedResultSetFor}
             onEdit={setEditRecordId}
-            onAdd={() => setAddOpen({ petId: petId ?? undefined })}
+            onAdd={() => setAddOpen({ petId: petId ?? undefined, entry: "past_day" })}
           />
         ) : (
           <TaskList
@@ -181,7 +185,7 @@ export function HomeScreen() {
             feedResultSetFor={feedResultSetFor}
             foodNameFor={foodNameFor}
             suggestions={mode === "today" ? stageUnknownPets : []}
-            onWeigh={(pet) => setAddOpen({ petId: pet.id, item: WEIGHT_CODE })}
+            onWeigh={(pet) => setAddOpen({ petId: pet.id, item: WEIGHT_CODE, entry: "weight_suggest" })}
           />
         )}
       </ScreenBody>
@@ -192,6 +196,7 @@ export function HomeScreen() {
         onOpenChange={(open) => !open && setAddOpen(null)}
         defaultPetId={addOpen?.petId}
         defaultItem={addOpen?.item}
+        entry={addOpen?.entry ?? "home_add"}
         defaultDate={mode === "future" ? today : selected}
       />
       <EditRecordSheet

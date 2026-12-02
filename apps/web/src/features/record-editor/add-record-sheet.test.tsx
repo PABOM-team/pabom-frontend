@@ -55,6 +55,7 @@ function Host() {
       onOpenChange={setOpen}
       defaultPetId="999001"
       defaultItem="MISTING"
+      entry="home_add"
     />
   );
 }
@@ -73,26 +74,78 @@ async function save() {
 
 const saved = { id: "999003", petId: "999001", weightG: null } as never;
 
-it("기록을 저장하면 record_add 하나, 이름과 ID 는 없다", async () => {
+it("기록을 저장하면 start·단계·record_add, 이름과 ID 는 없다", async () => {
   vi.spyOn(recordsApi, "create").mockResolvedValue(saved);
   await save();
   await waitFor(() =>
-    expect(log).toEqual([["record_add", { care_item: "MISTING", pet_count: 1, app_env: "dev" }]]),
+    expect(log).toEqual([
+      ["record_start", { entry: "home_add", preset_pet: "yes", app_env: "dev" }],
+      ["record_step", { step_name: "value", entry: "home_add", app_env: "dev" }],
+      [
+        "record_add",
+        {
+          care_item: "MISTING",
+          pet_count: 1,
+          has_memo: "no",
+          has_photo: "no",
+          backdated: "no",
+          duration_sec: expect.any(Number),
+          app_env: "dev",
+        },
+      ],
+    ]),
   );
 });
 
-it("되돌려도 다른 이벤트를 보내지 않는다", async () => {
+it("되돌리면 record_add_undo", async () => {
   vi.spyOn(recordsApi, "create").mockResolvedValue(saved);
   const remove = vi.spyOn(recordsApi, "remove").mockResolvedValue(undefined as never);
   await save();
   await userEvent.click(await screen.findByRole("button", { name: "되돌리기" }));
-  await waitFor(() => expect(remove).toHaveBeenCalled());
-  expect(log.map(([name]) => name)).toEqual(["record_add"]);
+  await waitFor(() =>
+    expect(log.map(([name]) => name)).toEqual([
+      "record_start",
+      "record_step",
+      "record_add",
+      "record_add_undo",
+    ]),
+  );
+  expect(remove).toHaveBeenCalled();
 });
 
-it("저장에 실패하면 보내지 않는다", async () => {
+it("저장에 실패하면 record_add 대신 save_fail", async () => {
   vi.spyOn(recordsApi, "create").mockRejectedValue(new Error("실패"));
   await save();
   expect(await screen.findByText("저장하지 못했어요.")).toBeInTheDocument();
-  expect(log).toEqual([]);
+  expect(log.map(([name]) => name)).toEqual(["record_start", "record_step", "save_fail"]);
+  expect(log[2]![1]).toMatchObject({ target: "record", action: "add", care_item: "MISTING" });
+});
+
+it("개체가 한 마리면 목록이 늦게 와도 '누구' 단계를 보내지 않는다", async () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AddRecordSheet open onOpenChange={() => undefined} entry="home_add" />
+    </QueryClientProvider>,
+  );
+  await waitFor(() =>
+    expect(log.filter(([name]) => name === "record_step").map(([, p]) => p.step_name)).toEqual([
+      "what",
+    ]),
+  );
+});
+
+it("저장하지 않고 닫으면 record_exit", async () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Host />
+    </QueryClientProvider>,
+  );
+  await screen.findByRole("button", { name: "기록하기" });
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() =>
+    expect(log.at(-1)).toEqual([
+      "record_exit",
+      { step_name: "value", dirty: "no", entry: "home_add", app_env: "dev" },
+    ]),
+  );
 });

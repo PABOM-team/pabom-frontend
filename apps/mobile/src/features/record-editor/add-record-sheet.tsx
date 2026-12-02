@@ -1,5 +1,5 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { PetPhoto, petQueries, petSpeciesLine } from "@/entities/pet";
 import { CareItemIcon, recordQueries } from "@/entities/record";
@@ -7,9 +7,11 @@ import { routineQueries } from "@/entities/routine";
 import { useDefaultFoodNameResolver, useFeedResultSet } from "@/entities/species";
 import { useWeightStageToast } from "@/features/pet-lifecycle";
 import { track } from "@pabom/core/analytics/analytics";
-import { careItemValue } from "@pabom/core/analytics/values";
+import type { EventParams } from "@pabom/core/analytics/events";
+import { createRecordAttempt } from "@pabom/core/analytics/sheet-attempt";
+import { careItemValue, failReason, yesNo } from "@pabom/core/analytics/values";
 import { recordsApi } from "@pabom/core/api/endpoints";
-import { getErrorMessage } from "@pabom/core/api/errors";
+import { getApiError, getErrorMessage, isOfflineError } from "@pabom/core/api/errors";
 import { invalidateCareData } from "@pabom/core/api/query-keys";
 import {
   careItemLabel,
@@ -82,8 +84,11 @@ export function AddRecordSheet({
   defaultPetId,
   defaultItem,
   defaultDate,
+  entry,
 }: {
   open: boolean;
+  /** 어디서 열었는지 (이용 통계) */
+  entry: EventParams<"record_start">["entry"];
   onOpenChange: (open: boolean) => void;
   defaultPetId?: string;
   /** 홈 '체중 재기' 제안 카드처럼 항목(코드)을 정해 두고 열 때 */
@@ -109,6 +114,7 @@ export function AddRecordSheet({
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [viewer, setViewer] = useState<number | null>(null);
   const [lastOpen, setLastOpen] = useState(false);
+  const [recordAttempt] = useState(() => createRecordAttempt());
 
   if (open !== lastOpen) {
     setLastOpen(open);
@@ -164,6 +170,35 @@ export function AddRecordSheet({
   // 급여는 먹은 정도를 골라야 저장할 수 있다 (C2-3)
   const intakeMissing = kind === "intake" && !intake;
 
+  // 이용 통계: 열 때마다 시도 하나. 저장에 성공하면 닫혀도 이탈이 아니다
+  const startDate = defaultDate && defaultDate !== todayYmd() ? defaultDate : null;
+  const dirty =
+    petIds.join() !== (defaultPetId ?? "") ||
+    item !== (defaultItem ?? null) ||
+    intake !== null ||
+    weight !== "" ||
+    memo.trim() !== "" ||
+    photos.length > 0 ||
+    (when.kind === "date" ? when.ymd : null) !== startDate;
+  useEffect(() => {
+    if (open) recordAttempt.open({ entry, preset_pet: yesNo(Boolean(defaultPetId)) });
+    else recordAttempt.close();
+  }, [open, entry, defaultPetId, recordAttempt]);
+  // 개체 목록이 오기 전에는 한 마리인지 몰라 '누구' 단계가 잘못 찍힌다
+  useEffect(() => {
+    if (open && pets) recordAttempt.step(current);
+  }, [open, pets, current, recordAttempt]);
+  useEffect(() => {
+    if (open) recordAttempt.dirty(dirty);
+  }, [open, dirty, recordAttempt]);
+  const recordFail = (action: "add" | "undo", error: unknown) =>
+    track("save_fail", {
+      target: "record",
+      action,
+      care_item: careItemValue(item ?? ""),
+      reason: failReason({ code: getApiError(error)?.code, offline: isOfflineError(error) }),
+    });
+
   const refresh = () => invalidateCareData(queryClient);
   const save = useMutation({
     mutationFn: () =>
@@ -182,7 +217,15 @@ export function AddRecordSheet({
       ),
     onSuccess: (saved) => {
       // 여러 마리여도 한 번의 행동이다
-      track("record_add", { care_item: careItemValue(item!), pet_count: selectedPets.length });
+      const careItem = careItemValue(item!);
+      track("record_add", {
+        care_item: careItem,
+        pet_count: selectedPets.length,
+        has_memo: yesNo(memo.trim() !== ""),
+        has_photo: yesNo(photos.length > 0),
+        backdated: yesNo(when.kind === "date" && when.ymd !== todayYmd()),
+        duration_sec: recordAttempt.succeed(),
+      });
       onOpenChange(false);
       // 기록 완료 토스트 · 되돌리기로 바로 취소 (Figma R03 4)
       toast(
@@ -192,8 +235,14 @@ export function AddRecordSheet({
             label: "되돌리기",
             onClick: () =>
               Promise.all(saved.map((r) => recordsApi.remove(r.id)))
-                .then(() => toast("기록을 되돌렸어요"))
-                .catch((error) => toast(getErrorMessage(error, "되돌리지 못했어요.")))
+                .then(() => {
+                  track("record_add_undo", { care_item: careItem, pet_count: saved.length });
+                  toast("기록을 되돌렸어요");
+                })
+                .catch((error) => {
+                  recordFail("undo", error);
+                  toast(getErrorMessage(error, "되돌리지 못했어요."));
+                })
                 .finally(refresh),
           },
         },
@@ -204,7 +253,10 @@ export function AddRecordSheet({
         void suggestStage({ petId: first.petId, weightG: first.weightG, recordId: first.id });
       }
     },
-    onError: (error) => toast(getErrorMessage(error, "저장하지 못했어요.")),
+    onError: (error) => {
+      recordFail("add", error);
+      toast(getErrorMessage(error, "저장하지 못했어요."));
+    },
     onSettled: refresh,
   });
 

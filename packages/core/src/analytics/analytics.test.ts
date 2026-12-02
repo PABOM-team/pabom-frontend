@@ -43,7 +43,13 @@ it("100자가 넘는 문자열은 자른다", () => {
 it("숫자는 숫자 그대로 보낸다", () => {
   const transport = recorder();
   configureAnalytics(transport);
-  track("record_add", { care_item: "FEED", pet_count: 3 });
+  track("record_add", {
+    care_item: "FEED",
+    pet_count: 3,
+    has_memo: "no",
+    has_photo: "no",
+    backdated: "no",
+  });
   expect(transport.event.mock.calls[0]![1].pet_count).toBe(3);
 });
 

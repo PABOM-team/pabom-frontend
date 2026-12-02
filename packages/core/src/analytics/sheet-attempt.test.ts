@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { configureAnalytics } from "./analytics";
-import { createCompleteAttempt } from "./sheet-attempt";
+import { createCompleteAttempt, createRecordAttempt } from "./sheet-attempt";
 
 type Sent = [name: string, params: Record<string, string | number>];
 
@@ -79,4 +79,50 @@ it("cancel 은 아무것도 보내지 않고 시도를 끝낸다", () => {
 
 it("열지 않은 시도의 succeed 는 undefined", () => {
   expect(createCompleteAttempt(clock).succeed()).toBeUndefined();
+});
+
+const home = { entry: "home_add", preset_pet: "no" } as const;
+
+it("기록 창: 단계는 처음 들어갈 때만, exit 는 마지막 단계로", () => {
+  const attempt = createRecordAttempt(clock);
+  attempt.open(home);
+  (["who", "what", "who", "what", "value"] as const).forEach((step) => attempt.step(step));
+  attempt.close();
+  expect(sent()).toEqual([
+    ["record_start", home],
+    ["record_step", { step_name: "who", entry: "home_add" }],
+    ["record_step", { step_name: "what", entry: "home_add" }],
+    ["record_step", { step_name: "value", entry: "home_add" }],
+    ["record_exit", { step_name: "value", dirty: "no", entry: "home_add" }],
+  ]);
+});
+
+it("기록 창: 다시 열면 단계 기억도 새로 시작한다", () => {
+  const attempt = createRecordAttempt(clock);
+  attempt.open(home);
+  attempt.step("what");
+  attempt.close();
+  attempt.open(home);
+  attempt.step("what");
+  expect(names()).toEqual(["record_start", "record_step", "record_exit", "record_start", "record_step"]);
+});
+
+it("기록 창: 저장하면 걸린 초를 돌려주고 닫혀도 exit 가 없다", () => {
+  const attempt = createRecordAttempt(clock);
+  attempt.open(home);
+  attempt.step("what");
+  attempt.dirty(true);
+  now += 45_000;
+  expect(attempt.succeed()).toBe(45);
+  attempt.close();
+  attempt.step("value");
+  expect(names()).toEqual(["record_start", "record_step"]);
+});
+
+it("기록 창: 열기 전 단계·입력은 무시한다", () => {
+  const attempt = createRecordAttempt(clock);
+  attempt.step("who");
+  attempt.dirty(true);
+  attempt.close();
+  expect(log).toEqual([]);
 });

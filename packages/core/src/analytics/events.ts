@@ -62,6 +62,9 @@ export const EVENTS = {
   reminder_toggle: ["enabled", "result"],
   reminder_time: ["reminder_time"],
   push_settings_open: ["entry"],
+  // 계정. 탈퇴는 기기 식별값을 새로 만들기 전에 보낸다
+  logout: [],
+  withdraw: ["days_since_signup", "pet_count"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type EventName = keyof typeof EVENTS;
@@ -124,6 +127,7 @@ type ParamValues = {
   stage_changed: YesNo;
   /** 관리 알림 시각 HH:MM (30분 단위) */
   reminder_time: string;
+  days_since_signup: number;
   /** 화면 이름(screens.ts). 창은 *_sheet */
   screen: string;
   kind: "offline" | "session_expired" | "not_found" | "error_screen";
@@ -161,6 +165,7 @@ export const OPTIONAL_PARAMS = {
   record_add: ["duration_sec"],
   photo_add: ["reason"],
   routine_edit: ["interval_days"],
+  withdraw: ["days_since_signup", "pet_count"],
 } as const satisfies { readonly [E in EventName]?: readonly ParamOf<E>[] };
 
 type OptionalOf<E extends EventName> = E extends keyof typeof OPTIONAL_PARAMS

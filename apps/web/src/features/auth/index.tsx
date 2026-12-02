@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { meQueries } from "@/entities/session";
+import { track } from "@pabom/core/analytics/analytics";
 import { loginAttempt } from "@pabom/core/analytics/login-attempt";
 import { authApi } from "@pabom/core/api/endpoints";
 import { getErrorMessage } from "@pabom/core/api/errors";
@@ -215,6 +216,8 @@ export function useResetSession() {
 export function useLogout() {
   const resetSession = useResetSession();
   return useMutation({
+    // 기기 식별값은 그대로 둔다. 회원 번호 없이 같은 사람을 이어 보는 근거가 기기뿐이다
+    onMutate: () => track("logout", {}),
     mutationFn: authApi.logout,
     onSettled: resetSession,
   });

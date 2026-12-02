@@ -55,6 +55,8 @@ const CALLS: Record<EventName, { call: string; mobileOnly?: true }> = {
   reminder_toggle: { call: 'track("reminder_toggle"', mobileOnly: true },
   reminder_time: { call: 'track("reminder_time"', mobileOnly: true },
   push_settings_open: { call: 'track("push_settings_open"', mobileOnly: true },
+  logout: { call: 'track("logout"' },
+  withdraw: { call: 'track("withdraw"' },
 };
 
 const root = join(import.meta.dirname, "../../../../apps");
@@ -105,4 +107,31 @@ const WIRING: Record<(typeof APPS)[number], readonly string[]> = {
 describe.each(APPS)("%s 연결", (app) => {
   const source = sourceOf(app);
   it.each(WIRING[app])("%s", (call) => expect(source.includes(call), call).toBe(true));
+});
+
+/** 탈퇴 화면과 로그인 기능 파일 (웹·앱 위치가 다르다) */
+const ACCOUNT_FILES = {
+  web: {
+    withdraw: "web/src/app/(app)/settings/withdraw/withdraw-screen.tsx",
+    auth: "web/src/features/auth/index.tsx",
+  },
+  mobile: {
+    withdraw: "mobile/src/screens/settings/withdraw-screen.tsx",
+    auth: "mobile/src/features/auth/index.tsx",
+  },
+} as const;
+
+describe.each(APPS)("%s 계정", (app) => {
+  it("탈퇴 이벤트는 기기 식별값을 새로 만들기 전에 보낸다", () => {
+    const source = readFileSync(join(root, ACCOUNT_FILES[app].withdraw), "utf8");
+    const sent = source.indexOf('track("withdraw"');
+    expect(sent).toBeGreaterThan(-1);
+    expect(sent).toBeLessThan(source.indexOf("resetAnalytics()"));
+  });
+
+  it("로그아웃은 기기 식별값을 새로 만들지 않는다", () => {
+    const source = readFileSync(join(root, ACCOUNT_FILES[app].auth), "utf8");
+    expect(source).toContain('track("logout"');
+    expect(source).not.toContain("resetAnalytics");
+  });
 });

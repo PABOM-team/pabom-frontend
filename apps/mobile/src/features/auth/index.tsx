@@ -4,6 +4,7 @@ import { Redirect, router, usePathname } from "expo-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
+import { track } from "@pabom/core/analytics/analytics";
 import { loginAttempt } from "@pabom/core/analytics/login-attempt";
 import { authApi } from "@pabom/core/api/endpoints";
 import { getErrorMessage } from "@pabom/core/api/errors";
@@ -201,6 +202,8 @@ export function useResetSession() {
 export function useLogout() {
   const resetSession = useResetSession();
   return useMutation({
+    // 기기 식별값은 그대로 둔다. 회원 번호 없이 같은 사람을 이어 보는 근거가 기기뿐이다
+    onMutate: () => track("logout", {}),
     mutationFn: async () => {
       // 이 기기로 더 알림이 오지 않게 access 토큰이 살아 있을 때 먼저 푸시 토큰을 지운다
       await unregisterPushToken();

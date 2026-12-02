@@ -81,6 +81,8 @@ it("1·2차 설계의 이벤트가 정해진 속성으로 있다", () => {
     reminder_toggle: ["enabled", "result"],
     reminder_time: ["reminder_time"],
     push_settings_open: ["entry"],
+    logout: [],
+    withdraw: ["days_since_signup", "pet_count"],
   });
 });
 

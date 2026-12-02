@@ -2,7 +2,7 @@ import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
 import { Linking, Platform } from "react-native";
-import { track } from "@pabom/core/analytics/analytics";
+import { setUserProperty, track } from "@pabom/core/analytics/analytics";
 import { pushTokensApi } from "@pabom/core/api/endpoints";
 import { expoPushTokenSchema, type AppVariant } from "@pabom/core/domain/notification";
 import { trackPushPermission, type PushPermissionEntry } from "./push-events";
@@ -71,6 +71,7 @@ export async function requestPushPermission(entry: PushPermissionEntry): Promise
   if (current !== "undetermined") return current;
   const next = toPermission(await Notifications.requestPermissionsAsync());
   trackPushPermission(next, entry);
+  setUserProperty("push_allowed", next);
   if (next === "granted") void syncPushToken();
   return next;
 }

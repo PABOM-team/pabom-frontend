@@ -269,3 +269,21 @@ it("할 일을 삭제하면 task_delete", async () => {
     expect(sent()).toEqual([["task_delete", { care_item: "FEED", source: "home" }]]),
   );
 });
+
+it("저장 중에 완료 창을 닫아도 저장이 성공하면 이탈로 세지 않는다", async () => {
+  const done: { resolve: (value: never) => void } = { resolve: () => undefined };
+  vi.spyOn(routinesApi, "complete").mockReturnValue(
+    new Promise((resolve) => (done.resolve = resolve)) as never,
+  );
+  open(task({ careItem: "FEED", recordKind: "intake" }));
+  await press("체크");
+  const dialog = await screen.findByRole("dialog");
+  await userEvent.click(await within(dialog).findByRole("radio", { name: "전부 먹음" }));
+  await userEvent.click(within(dialog).getByRole("button", { name: "기록하기" }));
+  await userEvent.keyboard("{Escape}");
+  done.resolve(completed);
+  await waitFor(() =>
+    expect(sent().map(([name]) => name)).toEqual(["task_complete_start", "task_complete"]),
+  );
+  expect(sent()[1]![1]).toMatchObject({ input: "sheet", duration_sec: expect.any(Number) });
+});

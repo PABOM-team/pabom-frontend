@@ -253,7 +253,9 @@ export function AddRecordSheet({
         void suggestStage({ petId: first.petId, weightG: first.weightG, recordId: first.id });
       }
     },
+    onMutate: () => recordAttempt.saving(),
     onError: (error) => {
+      recordAttempt.fail();
       recordFail("add", error);
       toast(getErrorMessage(error, "저장하지 못했어요."));
     },

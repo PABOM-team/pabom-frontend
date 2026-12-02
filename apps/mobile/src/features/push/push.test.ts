@@ -18,19 +18,21 @@ vi.mock("expo-notifications", () => ({
 
 type Sent = [name: string, params: Record<string, string | number>];
 let log: Sent[] = [];
+let props: [string, string][] = [];
 
 const answered = (granted: boolean) => ({ granted, canAskAgain: false });
 const unanswered = { granted: false, canAskAgain: true };
 
 beforeEach(() => {
   log = [];
+  props = [];
   os.get.mockReset();
   os.request.mockReset();
   configureAnalytics({
     event: (name, params) => void log.push([name, params]),
     screen: () => undefined,
     reset: () => undefined,
-    userProperty: () => undefined,
+    userProperty: (name, value) => void props.push([name, value]),
   });
 });
 afterEach(() => configureAnalytics(undefined));
@@ -51,4 +53,12 @@ it("처음 묻는 기기에서 거부하면 어디서 물었는지와 함께 남
   expect(log).toEqual([
     ["push_permission_result", { result: "denied", entry: "register", app_env: "dev" }],
   ]);
+});
+
+it("권한 창에서 답하면 사람에 붙는 푸시 권한도 바로 바꾼다", async () => {
+  os.get.mockResolvedValue(unanswered);
+  os.request.mockResolvedValue(answered(true));
+  const { requestPushPermission } = await import("./push");
+  await requestPushPermission("register");
+  expect(props).toContainEqual(["push_allowed", "granted"]);
 });

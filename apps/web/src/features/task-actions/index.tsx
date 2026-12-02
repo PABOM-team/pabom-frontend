@@ -57,6 +57,10 @@ export function useTaskActions({
   const refresh = () => invalidateCareData(queryClient);
   const suggestStage = useWeightStageToast();
 
+  /** 그 할 일의 완료 창만 닫는다. 늦게 온 결과가 그사이 연 다른 할 일의 창을 닫지 않게 */
+  const closeCompleting = (task: Task) =>
+    setCompleting((open) => (open?.routineId === task.routineId ? null : open));
+
   const taskParams = (task: Task) => ({ care_item: careItemValue(task.careItem), source });
   const trackFail = (action: EventParams<"save_fail">["action"], task: Task, error: unknown) =>
     track("save_fail", {
@@ -84,7 +88,10 @@ export function useTaskActions({
   const complete = useMutation({
     mutationFn: ({ task, input }: { task: Task; input: CompleteInput }) =>
       routinesApi.complete(task.routineId, input),
-    onMutate: ({ task }) => setCheckingId(task.routineId),
+    onMutate: ({ task }) => {
+      setCheckingId(task.routineId);
+      completeAttempt.saving(task.routineId);
+    },
     onSuccess: ({ record }, { task, input }) => {
       const viaSheet = task.recordKind !== "check";
       track("task_complete", {
@@ -92,9 +99,9 @@ export function useTaskActions({
         overdue: yesNo(isTaskOverdue(task)),
         input: viaSheet ? "sheet" : "check",
         has_memo: yesNo(Boolean(input.memo?.trim())),
-        duration_sec: viaSheet ? completeAttempt.succeed() : undefined,
+        duration_sec: viaSheet ? completeAttempt.succeed(task.routineId) : undefined,
       });
-      setCompleting(null);
+      closeCompleting(task);
       toast(`'${task.careItemName}' 기록을 저장했어요`, {
         action: { label: "되돌리기", onClick: () => undoRecord(record.id, task) },
       });
@@ -106,11 +113,12 @@ export function useTaskActions({
     onError: (error, variables) => {
       trackFail("complete", variables.task, error);
       if (getApiError(error)?.code === "ALREADY_RECORDED") {
-        completeAttempt.cancel();
-        setCompleting(null);
+        completeAttempt.cancel(variables.task.routineId);
+        closeCompleting(variables.task);
         setAlreadyOpen(true);
         return;
       }
+      completeAttempt.fail(variables.task.routineId);
       // 시트는 그대로 두고 다시 시도 (C3-4). 오프라인이면 연결 안내 (C5-1)
       toast(navigator.onLine ? "저장하지 못했어요" : "체크하지 못했어요. 연결을 확인해 주세요", {
         action: { label: "다시 시도", onClick: () => complete.mutate(variables) },
@@ -194,7 +202,10 @@ export function useTaskActions({
       complete.mutate({ task, input: {} });
       return;
     }
-    completeAttempt.open({ ...taskParams(task), overdue: yesNo(isTaskOverdue(task)) });
+    completeAttempt.open(
+      { ...taskParams(task), overdue: yesNo(isTaskOverdue(task)) },
+      task.routineId,
+    );
     setCompleting(task);
   };
 

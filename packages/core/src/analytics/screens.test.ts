@@ -13,6 +13,8 @@ describe("screenOf", () => {
     ["/pets/12", "pet_detail", "/pets/[petId]"],
     ["/pets/12/edit", "pet_edit", "/pets/[petId]/edit"],
     ["/pets/12/records", "pet_records", "/pets/[petId]/records"],
+    ["/pets/12/album", "pet_album", "/pets/[petId]/album"],
+    ["/pets/12/album/feed", "pet_album_feed", "/pets/[petId]/album/feed"],
     ["/pets/12/routines", "pet_routines", "/pets/[petId]/routines"],
     ["/settings", "settings", "/settings"],
     ["/settings/notifications", "settings_notifications", "/settings/notifications"],

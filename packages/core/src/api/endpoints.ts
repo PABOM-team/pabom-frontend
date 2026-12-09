@@ -16,6 +16,16 @@ import {
   FILE_PURPOSE,
   type FilePurpose,
 } from "../domain/backend";
+import {
+  ALBUM_PAGE_SIZE,
+  backendAlbumPageSchema,
+  backendAlbumSummarySchema,
+  toAlbumItem,
+  toAlbumSummary,
+  type AlbumPage,
+  type AlbumQuery,
+  type AlbumSummary,
+} from "../domain/album";
 import { successEnvelope } from "../domain/envelope";
 import {
   petResponseSchema,
@@ -365,6 +375,27 @@ export const recordsApi = {
       .post(`records/${recordId}/restore`)
       .json(successEnvelope(backendRecordMutationSchema))
       .then(({ record }) => toCareRecord(record)),
+};
+
+export const albumApi = {
+  /** 개체 상세 사진첩 미리보기: 최근 사진 최대 5장과 종류별 사진·칸 수. 사진이 없어도 200 */
+  summary: (petId: string): Promise<AlbumSummary> =>
+    api
+      .get(`pets/${petId}/photos/summary`)
+      .json(successEnvelope(backendAlbumSummarySchema))
+      .then(toAlbumSummary),
+  /**
+   * 사진첩 목록(커서 페이지). 사진 시각 → 항목 ID 내림차순. 종류(kind)를 바꾸면 커서를 버리고 첫 쪽부터 부른다.
+   * kind 는 관리 항목 코드 또는 HANDOVER (쉼표로 여럿도 되지만 화면은 하나만 고른다)
+   */
+  list: ({ petId, kind, cursor, size = ALBUM_PAGE_SIZE }: AlbumQuery): Promise<AlbumPage> =>
+    api
+      .get(`pets/${petId}/photos`, { searchParams: searchParams({ kind, cursor, size }) })
+      .json(successEnvelope(backendAlbumPageSchema))
+      .then((page) => ({
+        items: page.items.map(toAlbumItem),
+        nextCursor: page.nextCursor ?? null,
+      })),
 };
 
 export const healthApi = {

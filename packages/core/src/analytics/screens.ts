@@ -11,6 +11,8 @@ const SCREENS: readonly Screen[] = [
   { path: "/pets/[petId]", name: "pet_detail" },
   { path: "/pets/[petId]/edit", name: "pet_edit" },
   { path: "/pets/[petId]/records", name: "pet_records" },
+  { path: "/pets/[petId]/album", name: "pet_album" },
+  { path: "/pets/[petId]/album/feed", name: "pet_album_feed" },
   { path: "/pets/[petId]/routines", name: "pet_routines" },
   { path: "/settings", name: "settings" },
   { path: "/settings/notifications", name: "settings_notifications" },

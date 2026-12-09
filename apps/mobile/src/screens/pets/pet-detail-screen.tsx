@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { AlbumImage, albumHref, albumMosaic, albumQueries } from "@/entities/album";
 import { PetName, PetPhoto, petQueries, petSpeciesLine } from "@/entities/pet";
 import { CareItemIcon, RecordGroup, RecordRow } from "@/entities/record";
 import { routinesShortLine } from "@/entities/routine";
@@ -28,11 +29,11 @@ import type { Task } from "@pabom/core/domain/today";
 import { differenceInCalendarDays, todayYmd } from "@pabom/core/lib/date";
 import { trackSaveFail } from "@/shared/lib/track-save-fail";
 import { Button } from "@/shared/ui/button";
-import { InfoBox, LoadError, Skeleton, StateMessage } from "@/shared/ui/display";
+import { AreaError, InfoBox, LoadError, Skeleton, StateMessage } from "@/shared/ui/display";
 import { CheckIcon, ChevronRightIcon, DotsHorizontalIcon } from "@/shared/ui/icons";
 import { Screen, ScreenBody } from "@/shared/ui/screen";
 import { Text } from "@/shared/ui/text";
-import { radius, semantic } from "@/shared/ui/theme";
+import { colors, radius, semantic } from "@/shared/ui/theme";
 import { toast } from "@/shared/ui/toast";
 import { IconButton, TopBar } from "@/shared/ui/top-bar";
 import { PetNotFound } from "./pet-not-found";
@@ -201,6 +202,8 @@ export function PetDetailScreen() {
           </InfoBox>
         ) : null}
 
+        <AlbumPreview petId={pet.id} />
+
         {todos.length ? (
           <>
             <SectionTitle>{`오늘 할 일 ${todos.length}`}</SectionTitle>
@@ -294,6 +297,100 @@ export function PetDetailScreen() {
         onOpenChange={(open) => !open && setEditRecordId(null)}
       />
     </Screen>
+  );
+}
+
+/**
+ * 사진첩 미리보기 (Figma ①): 큰 칸 1 + 작은 칸 4. 마지막 칸은 '+N' 으로 사진첩(②)에,
+ * 나머지는 그 사진의 기록부터 보는 ③ 으로. 사진이 없으면 영역째 숨긴다
+ */
+function AlbumPreview({ petId }: { petId: string }) {
+  const summary = useQuery(albumQueries.summary(petId));
+  const { width } = useWindowDimensions();
+  const content = width - GUTTER * 2;
+
+  if (summary.isPending) {
+    return (
+      <View style={styles.album}>
+        <Skeleton shape="bar" width={80} height={20} style={styles.sectionTitle} />
+        <Skeleton height={content / 2} />
+      </View>
+    );
+  }
+  if (summary.isError) {
+    return <AreaError message="사진첩을 불러오지 못했어요" onRetry={() => summary.refetch()} />;
+  }
+  if (summary.data.photoCount === 0) return null;
+
+  const { main, rest, more } = albumMosaic(summary.data);
+  const big = rest.length ? (content - 6) / 2 : content;
+  const small = (big - 4) / 2;
+  const open = (itemId: string | null) =>
+    router.push(itemId ? albumHref(petId, { item: itemId }) : albumHref(petId));
+
+  return (
+    <View style={styles.album} accessibilityLabel="사진첩">
+      <View style={styles.albumHead}>
+        <View style={{ flex: 1 }}>
+          <SectionTitle>{`사진첩 ${summary.data.photoCount}`}</SectionTitle>
+        </View>
+        <Pressable
+          accessibilityRole="link"
+          hitSlop={12}
+          onPress={() => router.push(albumHref(petId))}
+          style={({ pressed }) => [styles.sectionTitle, pressed && { opacity: 0.8 }]}
+        >
+          <Text variant="body-lg" weight="medium" color={semantic.subtleForeground}>
+            전체 보기 ›
+          </Text>
+        </Pressable>
+      </View>
+      {main ? (
+        <View style={styles.mosaic}>
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="최근 사진 보기"
+            onPress={() => open(main.itemId)}
+            style={({ pressed }) => [
+              styles.albumTile,
+              { width: big, height: rest.length ? big : big / 2, borderRadius: radius.xl },
+              pressed && styles.tilePressed,
+            ]}
+          >
+            <AlbumImage petId={petId} src={main.url} />
+          </Pressable>
+          {rest.length ? (
+            <View style={[styles.mosaicRest, { width: big }]}>
+              {rest.map((photo, index) => {
+                const last = index === rest.length - 1 && more > 0;
+                return (
+                  <Pressable
+                    key={photo.id}
+                    accessibilityRole="link"
+                    accessibilityLabel={last ? `사진 ${more}장 더 보기` : "사진 보기"}
+                    onPress={() => (last ? open(null) : open(photo.itemId))}
+                    style={({ pressed }) => [
+                      styles.albumTile,
+                      { width: small, height: small },
+                      pressed && styles.tilePressed,
+                    ]}
+                  >
+                    <AlbumImage petId={petId} src={photo.url} />
+                    {last ? (
+                      <View style={styles.more}>
+                        <Text variant="body-xl" weight="bold" color={colors.white}>
+                          {`+${more}`}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -503,6 +600,18 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: radius.full,
     backgroundColor: semantic.input,
+  },
+  album: { gap: 10 },
+  albumHead: { flexDirection: "row", alignItems: "center", gap: 8 },
+  mosaic: { flexDirection: "row", gap: 6 },
+  mosaicRest: { flexDirection: "row", flexWrap: "wrap", gap: 4 },
+  albumTile: { overflow: "hidden", borderRadius: radius.lg, backgroundColor: colors.primary[100] },
+  tilePressed: { opacity: 0.8 },
+  more: {
+    ...StyleSheet.absoluteFill,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
   },
   emptyRecords: { paddingVertical: 24 },
   allRecords: { alignSelf: "center", paddingVertical: 4 },

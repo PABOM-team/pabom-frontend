@@ -9,11 +9,14 @@ describe("isPetScopedKey", () => {
     expect(isPetScopedKey(queryKeys.recordList({ petId: "26", limit: 5 }), "26")).toBe(true);
     expect(isPetScopedKey([...queryKeys.recordList({ petId: "26" }), "infinite"], "26")).toBe(true);
     expect(isPetScopedKey(queryKeys.todayAt("2026-11-21", "26"), "26")).toBe(true);
+    expect(isPetScopedKey(queryKeys.albumSummary("26"), "26")).toBe(true);
+    expect(isPetScopedKey(queryKeys.albumList("26", "MEMO"), "26")).toBe(true);
 
     expect(isPetScopedKey(queryKeys.pet("27"), "26")).toBe(false);
     expect(isPetScopedKey(queryKeys.petList(), "26")).toBe(false);
     expect(isPetScopedKey(queryKeys.recordList({ limit: 5 }), "26")).toBe(false);
     expect(isPetScopedKey(queryKeys.todayAt("2026-11-21"), "26")).toBe(false);
+    expect(isPetScopedKey(queryKeys.albumSummary("27"), "26")).toBe(false);
   });
 });
 

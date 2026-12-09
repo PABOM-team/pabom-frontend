@@ -10,7 +10,8 @@ import { radius, semantic } from "@/shared/ui/theme";
 
 /**
  * 지난 날짜 기록 한 줄 (Figma SCR-H01 지난 날짜 '묶음'): 할 일 아이콘 · 기록 요약 · 개체·메모 · 시각.
- * 사진이 있으면 시각 앞에 작은 썸네일, 누르면 크게 본다. 줄을 누르면 기록 고치기
+ * 사진이 붙은 기록은 아이콘 자리에 첫 사진 (Figma 사진첩 ④). 사진을 누르면 크게 보고(③-3),
+ * 줄의 나머지를 누르면 기록 고치기
  */
 export function PastRecordRow({
   record,
@@ -37,7 +38,18 @@ export function PastRecordRow({
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: semantic.muted }]}
     >
       {divider ? <View style={styles.divider} accessibilityElementsHidden /> : null}
-      <TaskIcon careItem={record.careItem} kind={record.recordKind} />
+      {photo ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="사진 크게 보기"
+          hitSlop={4}
+          onPress={onPhotoPress}
+        >
+          <PhotoBox src={photo.url} size={36} style={styles.photo} />
+        </Pressable>
+      ) : (
+        <TaskIcon careItem={record.careItem} kind={record.recordKind} />
+      )}
       <View style={styles.main}>
         <Text variant="body-xl" weight="semibold" numberOfLines={1}>
           {title}
@@ -46,15 +58,6 @@ export function PastRecordRow({
           {subline}
         </Text>
       </View>
-      {photo ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="사진 크게 보기"
-          onPress={onPhotoPress}
-        >
-          <PhotoBox src={photo.url} size={36} style={styles.photo} />
-        </Pressable>
-      ) : null}
       <Text
         variant="body-lg"
         weight="semibold"

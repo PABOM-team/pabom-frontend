@@ -5,6 +5,7 @@ import { format, parseISO } from "date-fns";
 import Link from "next/link";
 import { notFound, useParams, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { albumHref, AlbumImage, albumMosaic, albumQueries } from "@/entities/album";
 import { PetName, PetPhoto, petQueries, petSpeciesLine } from "@/entities/pet";
 import { CareItemIcon, RecordGroup, RecordRow } from "@/entities/record";
 import { routinesShortLine } from "@/entities/routine";
@@ -31,7 +32,7 @@ import { differenceInCalendarDays, todayYmd } from "@pabom/core/lib/date";
 import { trackSaveFail } from "@/shared/lib/track-save-fail";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
-import { InfoBox, LoadError, Skeleton, StateMessage } from "@/shared/ui/display";
+import { AreaError, InfoBox, LoadError, Skeleton, StateMessage } from "@/shared/ui/display";
 import { CheckIcon, ChevronRightIcon, DotsHorizontalIcon } from "@/shared/ui/icons";
 import { Screen, ScreenBody } from "@/shared/ui/screen";
 import { toast } from "@/shared/ui/toast";
@@ -194,6 +195,8 @@ export function PetDetailScreen() {
           </InfoBox>
         ) : null}
 
+        <AlbumPreview petId={pet.id} />
+
         {todos.length ? (
           <>
             <SectionTitle>{`오늘 할 일 ${todos.length}`}</SectionTitle>
@@ -285,6 +288,85 @@ export function PetDetailScreen() {
 
 function SectionTitle({ children }: { children: string }) {
   return <h3 className="mt-1 text-body-xl font-semibold text-secondary-text">{children}</h3>;
+}
+
+/**
+ * 사진첩 ① 개체 상세 구역: 최근 사진 5장 모자이크. 마지막 칸에 남은 장수.
+ * 사진을 누르면 그 사진의 기록부터 스크롤해서 보기(③), '전체 보기'와 '+N'은 전체 보기(②).
+ * 사진이 없으면 구역을 숨긴다 (새로 입력하는 곳은 없다)
+ */
+function AlbumPreview({ petId }: { petId: string }) {
+  const summary = useQuery(albumQueries.summary(petId));
+
+  if (summary.isPending) {
+    return (
+      <div className="flex flex-col gap-2.5">
+        <Skeleton className="mt-1 h-5 w-20" />
+        <Skeleton className="aspect-[2/1] rounded-xl" />
+      </div>
+    );
+  }
+  if (summary.isError) {
+    return <AreaError message="사진첩을 불러오지 못했어요" onRetry={() => summary.refetch()} />;
+  }
+  if (summary.data.photoCount === 0) return null;
+
+  const { main, rest, more } = albumMosaic(summary.data);
+  const allHref = albumHref(petId);
+  const tileHref = (itemId: string | null) =>
+    itemId ? albumHref(petId, { item: itemId }) : allHref;
+
+  return (
+    <section aria-label="사진첩" className="flex flex-col gap-2.5">
+      <div className="mt-1 flex items-center gap-2">
+        <h3 className="flex-1 text-body-xl font-semibold text-secondary-text">
+          {`사진첩 ${summary.data.photoCount}`}
+        </h3>
+        <Link
+          href={allHref}
+          className="-my-2 flex min-h-11 items-center text-body-lg font-medium text-subtle-foreground hover:opacity-80"
+        >
+          전체 보기 ›
+        </Link>
+      </div>
+      {main ? (
+        <div className={cn("grid gap-1.5", rest.length ? "grid-cols-2" : "grid-cols-1")}>
+          <Link
+            href={tileHref(main.itemId)}
+            aria-label="최근 사진 보기"
+            className={cn(
+              "overflow-hidden rounded-xl bg-primary-100 active:opacity-80",
+              rest.length ? "aspect-square" : "aspect-[2/1]",
+            )}
+          >
+            <AlbumImage petId={petId} src={main.url} />
+          </Link>
+          {rest.length ? (
+            <div className="grid grid-cols-2 grid-rows-2 gap-1">
+              {rest.map((photo, index) => {
+                const last = index === rest.length - 1 && more > 0;
+                return (
+                  <Link
+                    key={photo.id}
+                    href={last ? allHref : tileHref(photo.itemId)}
+                    aria-label={last ? `사진 ${more}장 더 보기` : "사진 보기"}
+                    className="relative aspect-square overflow-hidden rounded-lg bg-primary-100 active:opacity-80"
+                  >
+                    <AlbumImage petId={petId} src={photo.url} />
+                    {last ? (
+                      <span className="absolute inset-0 flex items-center justify-center bg-black/50 text-body-xl font-bold text-white">
+                        +{more}
+                      </span>
+                    ) : null}
+                  </Link>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
+  );
 }
 
 /** 요약 칸 (생애 단계 · 부화일 · 체중). 모르는 값은 회색 */

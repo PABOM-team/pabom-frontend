@@ -24,6 +24,11 @@ const serwist = new Serwist({
       matcher: ({ sameOrigin, url }) => sameOrigin && url.pathname.startsWith("/api/v1/"),
       handler: new NetworkOnly(),
     },
+    // 인계 카드는 링크를 아는 사람만 본다. 기기에 남기지 않는다
+    {
+      matcher: ({ sameOrigin, url }) => sameOrigin && url.pathname.startsWith("/h/"),
+      handler: new NetworkOnly(),
+    },
     // 분석 스크립트와 수집 요청은 캐시하지 않는다
     { matcher: ({ url }) => isAnalyticsHost(url.hostname), handler: new NetworkOnly() },
     ...defaultCache,

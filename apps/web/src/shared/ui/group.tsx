@@ -7,7 +7,7 @@ import { PawPrintIcon } from "./icons";
 import { SurfaceProvider } from "./surface";
 
 /**
- * 회색 바탕 + 흰 묶음 카드 화면의 부품 (설정·개체 목록 등, 앱 screens/settings/settings-ui.tsx).
+ * 회색 바탕 + 흰 묶음 카드 화면의 부품 (설정·개체 목록 등, 앱 shared/ui/group.tsx).
  * 이런 화면은 좌우 여백이 gutter(20) 대신 16 이다 → ScreenBody className="px-4"
  */
 export const PAGE_PADDING = 16;

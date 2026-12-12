@@ -3,7 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronRightIcon } from "@/shared/ui/icons";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { track } from "@pabom/core/analytics/analytics";
 import { meApi } from "@pabom/core/api/endpoints";
@@ -15,6 +15,7 @@ import {
   getStoredAccount,
   setAccessToken,
 } from "@pabom/core/api/session";
+import { isHandoverPath } from "@pabom/core/domain/handover";
 import { AGREEMENTS, type AgreementType } from "@pabom/core/domain/user";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/form";
@@ -32,6 +33,7 @@ class SignupExpired extends Error {}
 export function AgreementsScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const next = useSearchParams().get("next");
   const [checked, setChecked] = useState<Set<AgreementType>>(new Set());
 
   // 로그인을 거치지 않고 들어왔으면 첫 화면으로
@@ -61,8 +63,8 @@ export function AgreementsScreen() {
       setAccessToken(accessToken);
       clearSignupSession();
       queryClient.removeQueries({ queryKey: queryKeys.me });
-      // 가입 직후 개체 등록으로 (A04 A안)
-      router.replace("/pets/new?onboarding=1");
+      // 인계 카드를 받고 가입했으면 그 카드로 등록하기, 아니면 가입 직후 개체 등록으로 (A04 A안)
+      router.replace(isHandoverPath(next) ? next : "/pets/new?onboarding=1");
     },
     onError: (error) => {
       if (error instanceof SignupExpired || getApiError(error)?.code === "INVALID_TOKEN") {

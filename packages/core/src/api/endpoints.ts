@@ -28,6 +28,14 @@ import {
 } from "../domain/album";
 import { successEnvelope } from "../domain/envelope";
 import {
+  handoverAcceptedSchema,
+  handoverCardListSchema,
+  handoverCreatedSchema,
+  handoverPreviewSchema,
+  type HandoverAcceptBody,
+  type HandoverCreateBody,
+} from "../domain/handover";
+import {
   petResponseSchema,
   toPet,
   type Pet,
@@ -343,6 +351,21 @@ export const recordsApi = {
     } while (nextCursor && items.length < limit);
     return { items, nextCursor };
   },
+  /** 기간 안 기록의 시각만 모두 받는다 (인계 카드에 담길 기록 수). 사진 주소는 부르지 않는다 */
+  times: async (query: Required<Pick<RecordQuery, "petId" | "from" | "to">>): Promise<string[]> => {
+    const times: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await api
+        .get("records", {
+          searchParams: searchParams(toRecordQuery({ ...query, cursor }, RECORD_PAGE_MAX)),
+        })
+        .json(successEnvelope(backendRecordListSchema));
+      times.push(...page.items.map((item) => item.occurredAt));
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor);
+    return times;
+  },
   /** API-51 직접 기록 (recordType=DONE, source=MANUAL) */
   create: (input: RecordCreateInput) =>
     api
@@ -396,6 +419,28 @@ export const albumApi = {
         items: page.items.map(toAlbumItem),
         nextCursor: page.nextCursor ?? null,
       })),
+};
+
+export const handoverApi = {
+  /** API-80 인계 카드 만들기. 같은 개체의 사용 전 카드는 자동으로 취소된다. 기간 안에 기록이 없으면 400 */
+  create: (clientRequestId: string, body: HandoverCreateBody) =>
+    api
+      .post("handover-cards", { json: { clientRequestId, ...body } })
+      .json(successEnvelope(handoverCreatedSchema)),
+  /** API-81 미리보기. 로그인 없이도 부른다. 로그인했으면 등록할 수 있는지도 알려 준다 */
+  preview: (code: string) =>
+    api.get(`handover-cards/${code}`).json(successEnvelope(handoverPreviewSchema)),
+  /** API-82 카드로 개체 등록. 한 카드는 한 번만 쓸 수 있다 */
+  accept: async (code: string, clientRequestId: string, body: HandoverAcceptBody) => {
+    const { pet, routinesImported } = await api
+      .post(`handover-cards/${code}/accept`, { json: { clientRequestId, ...body } })
+      .json(successEnvelope(handoverAcceptedSchema));
+    return { pet: await toPetWithPhoto(pet), routinesImported };
+  },
+  /** API-83 보낸 인계 카드 (최근 것부터) */
+  list: () => api.get("handover-cards").json(successEnvelope(handoverCardListSchema)),
+  /** API-84 카드 취소. 사용 전 카드만 된다 (아니면 409) */
+  revoke: (code: string) => api.delete(`handover-cards/${code}`).then(noContent),
 };
 
 export const healthApi = {

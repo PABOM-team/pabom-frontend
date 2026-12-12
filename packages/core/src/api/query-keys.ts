@@ -14,6 +14,8 @@ export const queryKeys = {
   today: ["today"] as const,
   todayAt: (date: string, petId?: string) => ["today", date, petId ?? "all"] as const,
   records: ["records"] as const,
+  recordTimes: (petId: string, from: string, to: string) =>
+    ["records", "list", { petId, from, to }, "times"] as const,
   recordList: (query: object) => ["records", "list", query] as const,
   record: (recordId: string) => ["records", "detail", recordId] as const,
   album: ["album"] as const,
@@ -21,6 +23,8 @@ export const queryKeys = {
   albumSummary: (petId: string) => ["album", petId, "summary"] as const,
   albumList: (petId: string, kind: string | null) =>
     ["album", petId, "list", kind ?? "all"] as const,
+  handoverCards: ["handover", "cards"] as const,
+  handoverPreview: (code: string) => ["handover", "preview", code] as const,
 };
 
 /** 돌봄 데이터 묶음. 기록이 바뀌면 사진첩(기록에 붙인 사진)도 바뀐다 */

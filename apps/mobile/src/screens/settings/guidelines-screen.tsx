@@ -17,7 +17,14 @@ import { Screen, ScreenBody } from "@/shared/ui/screen";
 import { Text, textStyles, weightStyle } from "@/shared/ui/text";
 import { radius, semantic } from "@/shared/ui/theme";
 import { TopBar } from "@/shared/ui/top-bar";
-import { Group, GroupRow, PAGE_PADDING, RoundThumb, RowText, SectionLabel } from "./settings-ui";
+import {
+  Group,
+  GroupRow,
+  PAGE_PADDING,
+  RoundThumb,
+  RowText,
+  SectionLabel,
+} from "@/shared/ui/group";
 
 type Filter = "all" | SpeciesGroup;
 

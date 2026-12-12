@@ -1,8 +1,10 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { useState } from "react";
 import { petQueries } from "@/entities/pet";
+import { handoverQueries } from "@pabom/core/entities/handover";
 import { meQueries } from "@/entities/session";
 import { useResetSession } from "@/features/auth";
 import { resetAnalytics, track } from "@pabom/core/analytics/analytics";
@@ -16,6 +18,7 @@ import { Button } from "@/shared/ui/button";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { CheckboxRow } from "@/shared/ui/form";
 import { Group } from "@/shared/ui/group";
+import { ChevronRightIcon } from "@/shared/ui/icons";
 import { Screen, ScreenBody, ScreenFooter } from "@/shared/ui/screen";
 import { toast } from "@/shared/ui/toast";
 import { TopBar } from "@/shared/ui/top-bar";
@@ -35,6 +38,7 @@ export function WithdrawScreen() {
   const resetSession = useResetSession();
   const { data: me } = useQuery(meQueries.detail());
   const { data: pets } = useQuery(petQueries.list());
+  const { data: cards } = useQuery(handoverQueries.list());
   const [checked, setChecked] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   // 로그인할 때 저장해 둔 값이라 내 정보가 온 뒤에만 읽는다 (SSR과 어긋나지 않게)
@@ -59,10 +63,11 @@ export function WithdrawScreen() {
     },
   });
 
-  // 사진 수·보낸 인계 카드는 받을 데이터가 없어 줄을 뺀다
+  // 사진 수는 받을 데이터가 없어 줄을 뺀다
   const lost: readonly { label: string; value: string }[] = [
     { label: "개체", value: petSummary((pets ?? []).map((p) => p.name)) },
     { label: "기록", value: `${(pets ?? []).reduce((sum, p) => sum + p.recordCount, 0)}개` },
+    ...(cards ? [{ label: "보낸 인계 카드", value: `${cards.length}장` }] : []),
     ...(provider ? [{ label: "로그인 연결", value: AUTH_PROVIDER_LABEL[provider] }] : []),
   ];
 
@@ -85,6 +90,21 @@ export function WithdrawScreen() {
             </div>
           ))}
         </dl>
+
+        {pets?.length ? (
+          <div className="mt-1 rounded-xl bg-primary-50 px-4 pt-3.5 pb-1.5">
+            <p className="text-body-lg font-semibold text-primary">
+              탈퇴 대신 이렇게 할 수도 있어요
+            </p>
+            <Link
+              href={pets.length === 1 ? `/pets/${pets[0].id}/handover` : "/pets"}
+              className="mt-1 flex items-center gap-1.5 py-2 text-body-xl font-medium text-secondary-text"
+            >
+              <span className="min-w-0 flex-1">분양했다면 인계 카드 만들기</span>
+              <ChevronRightIcon className="size-4.5" />
+            </Link>
+          </div>
+        ) : null}
 
         <Group className="mt-1">
           <CheckboxRow

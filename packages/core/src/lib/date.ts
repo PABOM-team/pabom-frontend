@@ -31,6 +31,14 @@ export const formatShortDay = (date: Date | string) =>
 export const formatFullDate = (date: Date | string) =>
   format(typeof date === "string" ? fromYmd(date) : date, "yyyy년 M월 d일", { locale: ko });
 
+/** 10월 8일 */
+export const formatMonthDayKo = (date: Date | string) =>
+  format(typeof date === "string" ? fromYmd(date) : date, "M월 d일");
+
+/** 10월 8일 목요일 */
+export const formatDayHeading = (ymd: string) =>
+  format(fromYmd(ymd), "M월 d일 EEEE", { locale: ko });
+
 /** 10/8 */
 export const formatMonthDay = (date: Date | string) =>
   format(typeof date === "string" ? fromYmd(date) : date, "M/d");

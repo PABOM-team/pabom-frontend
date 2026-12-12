@@ -12,9 +12,13 @@ const stepName = (step: number): StepName => STEP_NAMES[step - 1] ?? "group";
  * 개체 등록 한 번의 시작·단계·완료·이탈.
  * 나가는 길이 닫기 버튼, 뒤로 버튼, 밀어서 뒤로 등 여러 가지라 이탈은 화면이 사라질 때 잡는다
  */
-export function createRegisterTracker(entry: "onboarding" | "in_app") {
-  const entered = new Set<StepName>(["group"]);
-  let current: StepName = "group";
+export function createRegisterTracker(
+  entry: "onboarding" | "in_app" | "handover",
+  /** 인계 카드로 등록하면 분류·종 단계 없이 기본 정보부터다 */
+  firstStep: StepName = "group",
+) {
+  const entered = new Set<StepName>([firstStep]);
+  let current: StepName = firstStep;
   let changed = false;
   let started = false;
   let completed = false;

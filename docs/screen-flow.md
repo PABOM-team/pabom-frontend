@@ -156,6 +156,7 @@ flowchart TD
   P05 -->|개체 삭제| DEL["개체 삭제 확인 창"]
   P05 -.->|미정 선택지| O17["O17 종 바꾸기 + 경고 · 미정"]
   P04 -->|⋯ 개체 삭제| DEL
+  P04 -->|⋯ 인계 카드 만들기| T01["T01 인계 카드 만들기 /pets/:id/handover"]
 ```
 
 ### 5. 설정·계정
@@ -170,12 +171,33 @@ flowchart TD
   S042 -->|크레스티드·레오파드| S043["S04-3 종 가이드라인 (표·출처·면책)"]
   S043 -.->|미정 선택지| O810["O8–O10 수의사 자문 표시 · 미정"]
   S01 -->|이용약관 · 개인정보 처리방침| S03["S03 약관 /terms (탭 전환)"]
+  S01 -->|보낸 인계 카드| T04["T04 보낸 인계 카드 /settings/handover-cards"]
   S01 -->|로그아웃| A01["A01 첫 화면"]
   S01 -->|회원 탈퇴| S02["S02 회원 탈퇴 (확인 체크)"]
   S02 -->|확인 체크 · 탈퇴하기| A01
 ```
 
-### 6. 문제가 생겼을 때
+### 6. 인계 카드
+
+T01–T04
+
+```mermaid
+flowchart TD
+  T01["T01 무엇을 넘길지 고르기 (1/2)"] -->|다음| T01P["T01 받는 분에게 이렇게 보여요 (2/2)"]
+  T01P -->|이대로 만들기| T01D["T01 만들었어요 · 공유하기 · QR로 보여주기"]
+  T01D -->|보낸 카드 보기| T04["T04 보낸 인계 카드 (링크 복사 · QR · 카드 취소)"]
+  T01D -.->|링크 · QR| T02["T02 받은 돌봄 카드 /h/:code (로그인 없이)"]
+  T02 -->|기록 모두 보기| T02R["T02 최근 기록 /h/:code/records"]
+  T02 -.->|기간 지남 · 취소됨 · 이미 등록됨| CLOSED["닫힌 카드 안내"]
+  T02 -->|로그인 안 됨| LOGIN["계정 고르기 시트 → 로그인 · 약관 동의"]
+  LOGIN --> T03
+  T02 -->|내 개체로 가져오기| T03["T03 인계 카드로 등록하기 /h/:code/accept"]
+  T03 -->|등록하기| P03["P03 체크 리스트 (가져왔을 때) · P04 개체 상세"]
+```
+
+카드 코드는 비밀번호와 같다. 분석 도구·로그·검색 엔진·서비스 워커 캐시에 남기지 않는다.
+
+### 7. 문제가 생겼을 때
 
 E01 · C1 · C5
 
@@ -227,6 +249,10 @@ QA는 개발 서버에서 375×812로 직접 눌러 확인했다. 통과 = Figma
 | 설정           | O8–O10 | 수의사 자문 표시 (선택지)    | 현재 기본안 · O8 · O9 · O10                         | —                                                           | 범위 밖 |
 | 설정           | S03    | 이용약관·개인정보 처리방침   | 기본                                                | `/terms` · `/terms?tab=privacy`                             | 통과    |
 | 설정           | S02    | 회원 탈퇴                    | 체크한 뒤                                           | `/settings/withdraw`                                        | 통과    |
+| 인계           | T01    | 인계 카드 만들기             | 고르기 · 미리보기 · 완료 · 사진 고르기 · QR         | `/pets/[id]/handover`                                       | 다름    |
+| 인계           | T02    | 받은 돌봄 카드               | 기본 · 최근 기록 · 계정 고르기 · 닫힌 카드          | `/h/[code]` · `/h/[code]/records`                           | 다름    |
+| 인계           | T03    | 인계 카드로 등록하기         | 기본                                                | `/h/[code]/accept`                                          | 다름    |
+| 인계           | T04    | 보낸 인계 카드               | 사용 전 · 등록에 쓰임 · 기간 지남 · 취소함          | `/settings/handover-cards`                                  | 다름    |
 | 공통 부품·상태 | C1     | 데이터 상태                  | 로딩 · 화면 오류 · 영역 오류 · 빈 화면              | 여러 화면                                                   | 다름    |
 | 공통 부품·상태 | C2     | 제출·입력 상태               | 비활성 · 저장 중 · 값 고르기 전 · 사진 올리는 중    | 여러 화면                                                   | 고침    |
 | 공통 부품·상태 | C3     | 토스트                       | 성공+되돌리기 · 성공 · 성공+행동 · 오류+다시 시도   | 여러 화면                                                   | 통과    |
@@ -235,43 +261,48 @@ QA는 개발 서버에서 375×812로 직접 눌러 확인했다. 통과 = Figma
 | 공통 부품·상태 | C5     | 전역 상황                    | 오프라인 배너 · 세션 만료 창 · 오류 경계            | 모든 화면                                                   | 통과    |
 | 공통 부품·상태 | E01    | 오류·오프라인·없는 페이지    | 기본                                                | not-found · error                                           | 통과    |
 
-화면은 Figma 그대로 둔다. Figma에 없는 줄·안내·메뉴·확인 창·토스트는 넣지 않는다. Figma에 화면이 없는 상황(빈 목록·불러오기 실패·저장 실패)은 공통 상태 C1·C3 모양을 쓴다. 예외: R03 사진 고르기는 웹이라 기기 사진 선택기, U10 뱀은 MVP 범위 밖이라 카드·줄은 있지만 고를 수 없다. O17·O8–O10은 Figma에서 미정인 선택지라 현재 기본안을 유지한다.
+화면은 Figma 그대로 둔다. Figma에 없는 줄·안내·메뉴·확인 창·토스트는 넣지 않는다. Figma에 화면이 없는 상황(빈 목록·불러오기 실패·저장 실패)은 공통 상태 C1·C3 모양을 쓴다. 예외: R03 사진 고르기는 웹이라 기기 사진 선택기, U10 뱀은 MVP 범위 밖이라 카드·줄은 있지만 고를 수 없다. O17·O8–O10은 Figma에서 미정인 선택지라 현재 기본안을 유지한다. T01은 분양일 칸을 더했고, 백엔드가 최근 2주·4주만 받아 기록 '넘기지 않음'은 뺐다. T01–T04는 실제 백엔드가 아니라 가짜 응답으로 눌러 확인했다.
 
 ## API (IA 8_개발 참고 기준, 경로 앞에 `/api/v1`)
 
-| ID     | 메서드·경로                      | 화면              | 연결                                                           |
-| ------ | -------------------------------- | ----------------- | -------------------------------------------------------------- |
-| API-01 | GET /auth/{provider}/login-url   | A01               | 개발 서버                                                      |
-| API-01 | GET /auth/{provider}/callback    | A02               | 개발 서버                                                      |
-| API-02 | POST /auth/refresh               | 모든 화면(401 때) | 개발 서버                                                      |
-| API-03 | POST /auth/logout                | S01               | 개발 서버                                                      |
-| API-04 | GET /users/me                    | 진입 분기·S01     | 개발 서버 (`user`)                                             |
-| API-05 | POST /me/agreements              | A03               | 개발 서버                                                      |
-| API-07 | DELETE /users/me                 | S02               | 개발 서버 (`user`). 소셜 연결 해제는 MVP 제외                  |
-| API-10 | GET /species                     | P02·S04           | 개발 서버 (`species`, 로그인 없이)                             |
-| -      | GET /species/{id}/morphs         | P02·P05           | 개발 서버 (`species`, 로그인 없이)                             |
-| API-11 | GET /species/{id}/care-standards | H04·S04           | 개발 서버 (`species`, 로그인 없이). 어린 개체·성체 기준만      |
-| API-20 | GET /pets                        | P01·H01           | 개발 서버 (`pets`). 할 일 수는 임시 값                         |
-| API-21 | POST /pets                       | P02               | 개발 서버 (`pets`). 등록만, 일정 생성 안 함                    |
-| API-22 | GET /pets/{id}                   | P04               | 개발 서버 (`pets`). 체크 리스트·최근 기록은 API-30·50으로 따로 |
-| API-23 | PATCH /pets/{id}                 | P05               | 개발 서버 (`pets`)                                             |
-| API-24 | DELETE /pets/{id}                | P05               | 개발 서버 (`pets`). 개체와 기록 소프트 삭제                    |
-| API-30 | GET /pets/{id}/routines          | P03·H04           | 개발 서버 (`routine`)                                          |
-| API-31 | PATCH /routines/{id}             | P03·H01           | 개발 서버 (`routine`). 먹이 이름은 backend#64 대기             |
-| API-32 | POST /routines/{id}/reset        | P03               | 개발 서버 (`routine`)                                          |
-| API-40 | GET /today                       | H01               | 개발 서버 (`routine`). 주기·원래 예정일은 백엔드에 없음        |
-| API-41 | POST /routines/{id}/complete     | H01·H02           | 개발 서버 (`routine`)                                          |
-| API-42 | POST /routines/{id}/skip         | H03               | 개발 서버 (`routine`). 이유 칩 → reasonCode                    |
-| API-43 | POST /routines/{id}/postpone     | H03               | 개발 서버 (`routine`)                                          |
-| API-50 | GET /records                     | H01·P07           | 개발 서버 (`record`). 커서, 50개씩                             |
-| API-51 | POST /records                    | R03               | 개발 서버 (`record`). 사진 한 장                               |
-| API-52 | GET /records/{id}                | R02               | 개발 서버 (`record`). 정정 이력 포함                           |
-| API-53 | PATCH /records/{id}              | R02               | 개발 서버 (`record`). revisionNo 낙관적 잠금                   |
-| API-54 | DELETE /records/{id}             | H01·R02           | 개발 서버 (`record`). 30일 안에 복구 가능                      |
-| API-55 | POST /records/{id}/restore       | R02 되돌리기      | 개발 서버 (`record`)                                           |
-| API-60 | POST /files                      | R03·P02·P05       | 개발 서버 (`file`). purpose=PET_PHOTO·RECORD_PHOTO             |
-| -      | GET /files/{id}                  | P01·P04·P07       | 개발 서버 (`file`). 사진 주소(10분 유효)                       |
-| -      | GET /health                      | -                 | 개발 서버 (봉투 없음). 화면에서는 아직 안 쓴다                 |
+| ID     | 메서드·경로                        | 화면              | 연결                                                                                       |
+| ------ | ---------------------------------- | ----------------- | ------------------------------------------------------------------------------------------ |
+| API-01 | GET /auth/{provider}/login-url     | A01               | 개발 서버                                                                                  |
+| API-01 | GET /auth/{provider}/callback      | A02               | 개발 서버                                                                                  |
+| API-02 | POST /auth/refresh                 | 모든 화면(401 때) | 개발 서버                                                                                  |
+| API-03 | POST /auth/logout                  | S01               | 개발 서버                                                                                  |
+| API-04 | GET /users/me                      | 진입 분기·S01     | 개발 서버 (`user`)                                                                         |
+| API-05 | POST /me/agreements                | A03               | 개발 서버                                                                                  |
+| API-07 | DELETE /users/me                   | S02               | 개발 서버 (`user`). 소셜 연결 해제는 MVP 제외                                              |
+| API-10 | GET /species                       | P02·S04           | 개발 서버 (`species`, 로그인 없이)                                                         |
+| -      | GET /species/{id}/morphs           | P02·P05           | 개발 서버 (`species`, 로그인 없이)                                                         |
+| API-11 | GET /species/{id}/care-standards   | H04·S04           | 개발 서버 (`species`, 로그인 없이). 어린 개체·성체 기준만                                  |
+| API-20 | GET /pets                          | P01·H01           | 개발 서버 (`pets`). 할 일 수는 임시 값                                                     |
+| API-21 | POST /pets                         | P02               | 개발 서버 (`pets`). 등록만, 일정 생성 안 함                                                |
+| API-22 | GET /pets/{id}                     | P04               | 개발 서버 (`pets`). 체크 리스트·최근 기록은 API-30·50으로 따로                             |
+| API-23 | PATCH /pets/{id}                   | P05               | 개발 서버 (`pets`)                                                                         |
+| API-24 | DELETE /pets/{id}                  | P05               | 개발 서버 (`pets`). 개체와 기록 소프트 삭제                                                |
+| API-30 | GET /pets/{id}/routines            | P03·H04           | 개발 서버 (`routine`)                                                                      |
+| API-31 | PATCH /routines/{id}               | P03·H01           | 개발 서버 (`routine`). 먹이 이름은 backend#64 대기                                         |
+| API-32 | POST /routines/{id}/reset          | P03               | 개발 서버 (`routine`)                                                                      |
+| API-40 | GET /today                         | H01               | 개발 서버 (`routine`). 주기·원래 예정일은 백엔드에 없음                                    |
+| API-41 | POST /routines/{id}/complete       | H01·H02           | 개발 서버 (`routine`)                                                                      |
+| API-42 | POST /routines/{id}/skip           | H03               | 개발 서버 (`routine`). 이유 칩 → reasonCode                                                |
+| API-43 | POST /routines/{id}/postpone       | H03               | 개발 서버 (`routine`)                                                                      |
+| API-50 | GET /records                       | H01·P07           | 개발 서버 (`record`). 커서, 50개씩                                                         |
+| API-51 | POST /records                      | R03               | 개발 서버 (`record`). 사진 한 장                                                           |
+| API-52 | GET /records/{id}                  | R02               | 개발 서버 (`record`). 정정 이력 포함                                                       |
+| API-53 | PATCH /records/{id}                | R02               | 개발 서버 (`record`). revisionNo 낙관적 잠금                                               |
+| API-54 | DELETE /records/{id}               | H01·R02           | 개발 서버 (`record`). 30일 안에 복구 가능                                                  |
+| API-55 | POST /records/{id}/restore         | R02 되돌리기      | 개발 서버 (`record`)                                                                       |
+| API-60 | POST /files                        | R03·P02·P05       | 개발 서버 (`file`). purpose=PET_PHOTO·RECORD_PHOTO                                         |
+| -      | GET /files/{id}                    | P01·P04·P07       | 개발 서버 (`file`). 사진 주소(10분 유효)                                                   |
+| API-80 | POST /handover-cards               | T01               | 개발 서버 (`handover`). 기록이 없는 개체는 만들 수 없음. 같은 개체의 사용 전 카드는 취소됨 |
+| API-81 | GET /handover-cards/{code}         | T02·T03           | 개발 서버 (`handover`). 로그인 없이                                                        |
+| API-82 | POST /handover-cards/{code}/accept | T03               | 개발 서버 (`handover`). 한 번만 쓸 수 있음                                                 |
+| API-83 | GET /handover-cards                | T04·S02           | 개발 서버 (`handover`). 최근 것부터                                                        |
+| API-84 | DELETE /handover-cards/{code}      | T04               | 개발 서버 (`handover`). 사용 전 카드만                                                     |
+| -      | GET /health                        | -                 | 개발 서버 (봉투 없음). 화면에서는 아직 안 쓴다                                             |
 
 신고(API-70~75, SCR-L01~L05)는 Figma에 아직 화면이 없어서 이번 범위에서 뺐다.
 

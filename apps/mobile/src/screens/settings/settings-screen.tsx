@@ -14,11 +14,19 @@ import { ChevronRightIcon } from "@/shared/ui/icons";
 import { Screen, ScreenBody } from "@/shared/ui/screen";
 import { Text } from "@/shared/ui/text";
 import { radius, semantic } from "@/shared/ui/theme";
-import { Group, GroupRow, PAGE_PADDING, RoundThumb, RowText, SectionLabel } from "./settings-ui";
+import {
+  Group,
+  GroupRow,
+  PAGE_PADDING,
+  RoundThumb,
+  RowText,
+  SectionLabel,
+} from "@/shared/ui/group";
 import { useCareReminder } from "./use-care-reminder";
 import { ZoomLink } from "@/shared/ui/zoom-link";
 
 const MENU: readonly { href: Href; label: string }[] = [
+  { href: "/settings/handover-cards", label: "보낸 인계 카드" },
   { href: "/settings/guidelines", label: "관리 가이드라인" },
   { href: "/terms", label: "이용약관" },
   { href: { pathname: "/terms", params: { tab: "privacy" } }, label: "개인정보 처리방침" },

@@ -42,7 +42,12 @@ describe("toToday", () => {
     const raw = today("2026-11-28", [
       // 11/23으로 미룬 분무: 28일 조회에도 OVERDUE로 따라온다
       task({ routineId: 285, status: "OVERDUE", dueDate: "2026-11-23", overdueDays: 5 }),
-      task({ routineId: 286, itemCode: "MOLT_CHECK", itemName: "탈피 확인", dueDate: "2026-11-28" }),
+      task({
+        routineId: 286,
+        itemCode: "MOLT_CHECK",
+        itemName: "탈피 확인",
+        dueDate: "2026-11-28",
+      }),
     ]);
     const result = toToday(raw, "2026-11-21");
     expect(result.items.map((t) => t.routineId)).toEqual(["286"]);
@@ -110,10 +115,19 @@ describe("인공 사료(DIET) 급여 결과", () => {
     expect(values).toEqual(["trace_found", "trace_not_found", "unobserved"]);
     const outcome = (intake: (typeof values)[number]) =>
       toCompleteRequest({ intake, occurredAt: "2026-11-28T03:26:54.024Z" }).outcome;
-    expect(values.map(outcome)).toEqual(["EATING_TRACE_FOUND", "EATING_TRACE_NOT_FOUND", "NOT_OBSERVED"]);
+    expect(values.map(outcome)).toEqual([
+      "EATING_TRACE_FOUND",
+      "EATING_TRACE_NOT_FOUND",
+      "NOT_OBSERVED",
+    ]);
   });
 
   it("곤충 급여는 기존 값(ATE_ALL…)을 그대로 쓴다", () => {
-    expect(intakeOptionsFor("INSECT").map((o) => o.value)).toEqual(["all", "partial", "none", "unobserved"]);
+    expect(intakeOptionsFor("INSECT").map((o) => o.value)).toEqual([
+      "all",
+      "partial",
+      "none",
+      "unobserved",
+    ]);
   });
 });

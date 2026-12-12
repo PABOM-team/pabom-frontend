@@ -21,6 +21,10 @@ const isPublicPath = (url: string) =>
 const isAuthPath = (url: string) =>
   /\/(auth\/|me\/agreements$)/.test(new URL(url).pathname) || isPublicPath(url);
 
+/** 로그인 없이도 볼 수 있지만, 로그인했으면 access 토큰을 싣는 API (인계 카드 미리보기) */
+const isOptionalAuth = (request: Request) =>
+  request.method === "GET" && /\/handover-cards\/[^/]+$/.test(new URL(request.url).pathname);
+
 /** refresh 쿠키로 access 토큰을 다시 받는다 (API-02). 동시에 여러 번 불려도 요청은 한 번만 */
 export function refreshAccessToken() {
   const before = getAccessToken();
@@ -73,6 +77,15 @@ export const api = ky.create({
         if (isAuthPath(request.url)) return;
 
         const token = await refreshAccessToken();
+        if (!token && isOptionalAuth(request)) {
+          // 만료된 토큰 때문에 막힌 것이니, 로그인 없이 다시 부른다
+          const anonymous = new Headers(request.headers);
+          anonymous.delete("Authorization");
+          return ky.retry({
+            request: new Request(request, { headers: anonymous }),
+            code: "SIGNED_OUT",
+          });
+        }
         if (!token) {
           notifySessionExpired();
           return;

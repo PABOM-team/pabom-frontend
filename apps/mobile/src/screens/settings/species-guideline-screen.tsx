@@ -14,7 +14,7 @@ import { Sheet } from "@/shared/ui/sheet";
 import { Text } from "@/shared/ui/text";
 import { radius, semantic } from "@/shared/ui/theme";
 import { TopBar } from "@/shared/ui/top-bar";
-import { Group, GroupRow, PAGE_PADDING, RowText, SectionLabel } from "./settings-ui";
+import { Group, GroupRow, PAGE_PADDING, RowText, SectionLabel } from "@/shared/ui/group";
 import { ZoomLink } from "@/shared/ui/zoom-link";
 
 /** 근거 배지 (Figma: 파봄 기준 회색 · 수의 자료 파랑) */

@@ -124,6 +124,11 @@ export function PetDetailScreen() {
       onSelect: () => router.push(`/pets/${pet.id}/edit`),
     },
     {
+      label: "인계 카드 만들기",
+      description: "받는 분이 그대로 등록할 수 있는 링크",
+      onSelect: () => router.push(`/pets/${pet.id}/handover`),
+    },
+    {
       label: "개체 삭제",
       description: "모든 기록이 사라지고 되돌릴 수 없어요",
       tone: "danger",

@@ -11,6 +11,7 @@ import { meApi } from "@pabom/core/api/endpoints";
 import { getErrorMessage } from "@pabom/core/api/errors";
 import { getStoredAccount } from "@pabom/core/api/session";
 import { AUTH_PROVIDER_LABEL } from "@pabom/core/domain/user";
+import { handoverQueries } from "@pabom/core/entities/handover";
 import { trackSaveFail } from "@/shared/lib/track-save-fail";
 import { Button } from "@/shared/ui/button";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
@@ -21,7 +22,7 @@ import { Text } from "@/shared/ui/text";
 import { radius, semantic } from "@/shared/ui/theme";
 import { toast } from "@/shared/ui/toast";
 import { TopBar } from "@/shared/ui/top-bar";
-import { Group, PAGE_PADDING } from "./settings-ui";
+import { Group, PAGE_PADDING } from "@/shared/ui/group";
 import { ZoomLink } from "@/shared/ui/zoom-link";
 
 /** 개체 이름은 두 마리까지 보이고 나머지는 수로 (콩이 · 달이 2마리) */
@@ -38,6 +39,7 @@ export function WithdrawScreen() {
   const resetSession = useResetSession();
   const { data: me } = useQuery(meQueries.detail());
   const { data: pets } = useQuery(petQueries.list());
+  const { data: cards } = useQuery(handoverQueries.list());
   const [checked, setChecked] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const provider = getStoredAccount()?.provider;
@@ -65,13 +67,14 @@ export function WithdrawScreen() {
     },
   });
 
-  // 사진 수·보낸 인계 카드는 받을 데이터가 없어 줄을 뺀다
+  // 사진 수는 받을 데이터가 없어 줄을 뺀다
   const lost: readonly { label: string; value: string }[] = [
     { label: "개체", value: petSummary((pets ?? []).map((p) => p.name)) },
     {
       label: "기록",
       value: `${(pets ?? []).reduce((sum, p) => sum + p.recordCount, 0)}개`,
     },
+    ...(cards ? [{ label: "보낸 인계 카드", value: `${cards.length}장` }] : []),
     ...(provider ? [{ label: "로그인 연결", value: AUTH_PROVIDER_LABEL[provider] }] : []),
   ];
 
@@ -107,7 +110,27 @@ export function WithdrawScreen() {
           <Text variant="body-lg" weight="semibold" color={semantic.primary}>
             탈퇴 대신 이렇게 할 수도 있어요
           </Text>
-          {/* '인계 카드 만들기'는 앱에 기능이 없어 뺀다 */}
+          {pets?.length ? (
+            <ZoomLink
+              href={
+                pets.length === 1
+                  ? { pathname: "/pets/[petId]/handover", params: { petId: pets[0].id } }
+                  : "/pets"
+              }
+            >
+              <Pressable accessibilityRole="link" style={styles.insteadRow}>
+                <Text
+                  variant="body-xl"
+                  weight="medium"
+                  color={semantic.secondaryText}
+                  style={styles.grow}
+                >
+                  분양했다면 인계 카드 만들기
+                </Text>
+                <ChevronRightIcon size={18} color={semantic.secondaryText} />
+              </Pressable>
+            </ZoomLink>
+          ) : null}
           <ZoomLink href="/settings/notifications">
             <Pressable accessibilityRole="link" style={styles.insteadRow}>
               <Text

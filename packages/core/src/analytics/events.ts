@@ -56,6 +56,15 @@ export const EVENTS = {
   pet_edit: ["stage_changed"],
   pet_delete: [],
   guideline_open: ["entry"],
+  // 인계 카드. 카드 코드·링크는 보내지 않는다
+  handover_start: [],
+  handover_step: ["step_name"],
+  handover_create: ["record_days", "photo_count", "has_routines", "has_nickname"],
+  handover_exit: ["step_name"],
+  handover_share: ["via"],
+  handover_view: ["card_status"],
+  handover_accept: ["import_routines"],
+  handover_revoke: [],
   // 알림은 앱만 보낸다. 웹 푸시는 아직 쓰는 화면이 없다
   push_permission_result: ["result", "entry"],
   push_open: ["screen"],
@@ -72,6 +81,8 @@ export type EventName = keyof typeof EVENTS;
 export type YesNo = "yes" | "no";
 /** 기록 추가 창 단계: 누구 → 무엇 → 값 */
 export type RecordStep = "who" | "what" | "value";
+/** 인계 카드 만들기 단계: 고르기 → 미리보기 */
+export type HandoverStep = "scope" | "preview";
 /** 저장소가 막힌 브라우저에서는 가입할 때 로그인 방식을 모를 수 있다 */
 export type LoginMethod = AuthProvider | "unknown";
 
@@ -92,8 +103,9 @@ type ParamValues = {
     | "pet_detail"
     | "routines"
     | "banner"
-    | "photo";
-  step_name: "group" | "species" | "basic" | RecordStep;
+    | "photo"
+    | "handover";
+  step_name: "group" | "species" | "basic" | RecordStep | HandoverStep;
   species: SpeciesId;
   stage_known: YesNo;
   has_photo: YesNo;
@@ -119,7 +131,11 @@ type ParamValues = {
     | "today_button"
     | "weight_toast"
     | "detail_card"
-    | "edit";
+    | "edit"
+    | "share"
+    | "copy"
+    | "qr"
+    | "image";
   routine_count: number;
   enabled: YesNo;
   field: "interval" | "food";
@@ -128,6 +144,14 @@ type ParamValues = {
   /** 관리 알림 시각 HH:MM (30분 단위) */
   reminder_time: string;
   days_since_signup: number;
+  /** 넘긴 최근 기록 범위(일) */
+  record_days: number;
+  /** 대표 사진 말고 사진첩에서 고른 사진 수 */
+  photo_count: number;
+  has_routines: YesNo;
+  has_nickname: YesNo;
+  card_status: "active" | "accepted" | "expired" | "revoked" | "not_found";
+  import_routines: YesNo;
   /** 화면 이름(screens.ts). 창은 *_sheet */
   screen: string;
   kind: "offline" | "session_expired" | "not_found" | "error_screen";
@@ -137,7 +161,7 @@ type ParamValues = {
   backdated: YesNo;
   purpose: "record" | "pet";
   photo_source: "camera" | "library";
-  target: "task" | "record" | "pet" | "routine" | "reminder" | "account";
+  target: "task" | "record" | "pet" | "routine" | "reminder" | "account" | "handover";
   action:
     | "complete"
     | "skip"
@@ -153,7 +177,10 @@ type ParamValues = {
     | "reset"
     | "time"
     | "stage"
-    | "withdraw";
+    | "withdraw"
+    | "create"
+    | "accept"
+    | "revoke";
 };
 
 type ParamOf<E extends EventName> = (typeof EVENTS)[E][number];

@@ -9,12 +9,12 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import { PawPrintIcon } from "@/shared/ui/icons";
-import { Text } from "@/shared/ui/text";
-import { ZoomPressable } from "@/shared/ui/zoom-link";
-import { radius, semantic } from "@/shared/ui/theme";
+import { PawPrintIcon } from "./icons";
+import { Text } from "./text";
+import { ZoomPressable } from "./zoom-link";
+import { radius, semantic } from "./theme";
 
-/** 새 디자인(회색 바탕 + 흰 묶음) 화면의 좌우 여백 */
+/** 회색 바탕 + 흰 묶음 화면(설정 · 인계 카드 등)의 좌우 여백. 웹 shared/ui/group.tsx 와 같은 부품 */
 export const PAGE_PADDING = 16;
 
 /** 회색 바탕 위 묶음 제목 (알림 · 정보 · 내 개체) */
@@ -22,7 +22,7 @@ export function SectionLabel({
   children,
   inGap = false,
 }: {
-  children: string;
+  children: ReactNode;
   /** 부모가 gap 으로 줄 간격을 줄 때 (위아래 여백을 빼고 위에 2만) */
   inGap?: boolean;
 }) {
@@ -115,7 +115,8 @@ export function RowText({
   dim = false,
 }: {
   title: string;
-  description?: string | null;
+  /** 글이면 보조 글 모양으로, 아니면(누르는 글 등) 그대로 그린다 */
+  description?: ReactNode;
   dim?: boolean;
 }) {
   return (
@@ -128,7 +129,7 @@ export function RowText({
       >
         {title}
       </Text>
-      {description ? (
+      {typeof description === "string" && description ? (
         <Text
           variant="body-md"
           color={dim ? semantic.subtleForeground : semantic.mutedForeground}
@@ -136,7 +137,9 @@ export function RowText({
         >
           {description}
         </Text>
-      ) : null}
+      ) : (
+        description
+      )}
     </View>
   );
 }

@@ -14,10 +14,16 @@ const SCREENS: readonly Screen[] = [
   { path: "/pets/[petId]/album", name: "pet_album" },
   { path: "/pets/[petId]/album/feed", name: "pet_album_feed" },
   { path: "/pets/[petId]/routines", name: "pet_routines" },
+  { path: "/pets/[petId]/handover", name: "handover_create" },
+  // 카드 코드는 링크를 여는 열쇠라 경로 틀만 보낸다
+  { path: "/h/[code]", name: "handover_preview" },
+  { path: "/h/[code]/records", name: "handover_records" },
+  { path: "/h/[code]/accept", name: "handover_accept" },
   { path: "/settings", name: "settings" },
   { path: "/settings/notifications", name: "settings_notifications" },
   { path: "/settings/guidelines", name: "guidelines" },
   { path: "/settings/guidelines/[speciesId]", name: "guideline_detail" },
+  { path: "/settings/handover-cards", name: "handover_cards" },
   { path: "/settings/withdraw", name: "withdraw" },
 ];
 

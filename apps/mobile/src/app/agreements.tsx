@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Redirect, router } from "expo-router";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { track } from "@pabom/core/analytics/analytics";
@@ -12,6 +12,7 @@ import {
   getStoredAccount,
   setAccessToken,
 } from "@pabom/core/api/session";
+import { isHandoverPath } from "@pabom/core/domain/handover";
 import { AGREEMENTS, type AgreementType } from "@pabom/core/domain/user";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/form";
@@ -30,6 +31,7 @@ class SignupExpired extends Error {}
  */
 export default function AgreementsScreen() {
   const queryClient = useQueryClient();
+  const { next } = useLocalSearchParams<{ next?: string }>();
   const [checked, setChecked] = useState<Set<AgreementType>>(new Set());
 
   const allChecked = AGREEMENTS.every((a) => checked.has(a.type));
@@ -54,8 +56,9 @@ export default function AgreementsScreen() {
       setAccessToken(accessToken);
       clearSignupSession();
       queryClient.removeQueries({ queryKey: queryKeys.me });
-      // 가입 직후 개체 등록으로 (A04 A안)
-      router.replace({ pathname: "/pets/new", params: { onboarding: "1" } });
+      // 가입 직후 개체 등록으로 (A04 A안). 인계 카드를 받으러 온 사람은 그 카드 등록으로 이어 간다
+      if (isHandoverPath(next)) router.replace(next as "/home");
+      else router.replace({ pathname: "/pets/new", params: { onboarding: "1" } });
     },
     onError: (error) => {
       if (error instanceof SignupExpired || getApiError(error)?.code === "INVALID_TOKEN") {

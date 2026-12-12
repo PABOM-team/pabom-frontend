@@ -13,6 +13,7 @@ import { ChevronRightIcon } from "@/shared/ui/icons";
 import { Screen, ScreenBody } from "@/shared/ui/screen";
 
 const MENU = [
+  { href: "/settings/handover-cards", label: "보낸 인계 카드" },
   { href: "/settings/guidelines", label: "관리 가이드라인" },
   { href: "/terms", label: "이용약관" },
   { href: "/terms?tab=privacy", label: "개인정보 처리방침" },

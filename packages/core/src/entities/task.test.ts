@@ -14,6 +14,8 @@ describe("taskTitle", () => {
   });
 
   it("급여가 아닌 할 일에는 먹이 이름을 붙이지 않는다", () => {
-    expect(taskTitle({ title: "분무", recordKind: "check", foodName: "인공 사료" }, "귀뚜라미")).toBe("분무");
+    expect(
+      taskTitle({ title: "분무", recordKind: "check", foodName: "인공 사료" }, "귀뚜라미"),
+    ).toBe("분무");
   });
 });

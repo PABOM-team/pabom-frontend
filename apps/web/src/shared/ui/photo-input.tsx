@@ -5,13 +5,19 @@ import { useEffect, useRef, useState } from "react";
 import { track } from "@pabom/core/analytics/analytics";
 import { failReason } from "@pabom/core/analytics/values";
 import { filesApi } from "@pabom/core/api/endpoints";
-import { getApiError, isOfflineError } from "@pabom/core/api/errors";
+import {
+  getApiError,
+  isOfflineError,
+  isPhotoLimitError,
+  PHOTO_LIMIT_MESSAGE,
+} from "@pabom/core/api/errors";
 import type { Photo } from "@pabom/core/domain/record";
 import { resizeImage } from "@/shared/lib/image";
 import { useTouchDevice } from "@/shared/lib/use-touch-device";
 import { cn } from "@/shared/lib/utils";
 import { Menu } from "./menu";
 import { Spinner } from "./spinner";
+import { toast } from "./toast";
 
 type PhotoSource = "library" | "camera";
 type Pending = { key: string; file: File; source: PhotoSource; status: "uploading" | "failed" };
@@ -67,6 +73,12 @@ export function PhotoInput({
         result: "fail",
         reason: failReason({ code: getApiError(error)?.code, offline: isOfflineError(error) }),
       });
+      // 사진 한도를 넘었으면 다시 시도해도 같으니 칸을 빼고 이유를 알린다
+      if (isPhotoLimitError(error)) {
+        toast(PHOTO_LIMIT_MESSAGE);
+        setPending((list) => list.filter((p) => p.key !== item.key));
+        return;
+      }
       // 실패는 그 칸에 '다시 시도'로 보여 준다 (C2-4)
       setPending((list) =>
         list.map((p) => (p.key === item.key ? { ...p, status: "failed" as const } : p)),

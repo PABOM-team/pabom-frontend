@@ -45,7 +45,16 @@ export function isOfflineError(error: unknown) {
   );
 }
 
+/** 사진 보유 한도(사용자당 200장, 백엔드 PhotoUsageService.LIMIT). 넘으면 업로드가 409 PHOTO_LIMIT_EXCEEDED */
+export const PHOTO_LIMIT = 200;
+export const PHOTO_LIMIT_MESSAGE = `사진은 ${PHOTO_LIMIT}장까지 둘 수 있어요. 기록에서 사진을 지우면 다시 올릴 수 있어요.`;
+
+/** 사진 보유 한도를 넘어 올리지 못했나. 다시 시도해도 같으니 '다시 올리기'를 두지 않는다 */
+export const isPhotoLimitError = (error: unknown) =>
+  getApiError(error)?.code === "PHOTO_LIMIT_EXCEEDED";
+
 export function getErrorMessage(error: unknown, fallback = "잠시 뒤 다시 시도해 주세요.") {
   if (isOfflineError(error)) return "연결을 확인해 주세요.";
+  if (isPhotoLimitError(error)) return PHOTO_LIMIT_MESSAGE;
   return getApiError(error)?.message ?? fallback;
 }

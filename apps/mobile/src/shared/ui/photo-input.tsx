@@ -4,7 +4,12 @@ import { Alert, Image, Linking, Pressable, StyleSheet, View } from "react-native
 import { track } from "@pabom/core/analytics/analytics";
 import { failReason } from "@pabom/core/analytics/values";
 import { filesApi } from "@pabom/core/api/endpoints";
-import { getApiError, isOfflineError } from "@pabom/core/api/errors";
+import {
+  getApiError,
+  isOfflineError,
+  isPhotoLimitError,
+  PHOTO_LIMIT_MESSAGE,
+} from "@pabom/core/api/errors";
 import type { Photo } from "@pabom/core/domain/record";
 import { resizeImage, toUploadFile } from "@/shared/lib/image";
 import { ExclamationCircleIcon, PlusIcon } from "./icons";
@@ -12,6 +17,7 @@ import { Menu } from "./menu";
 import { Spinner } from "./spinner";
 import { Text } from "./text";
 import { radius, semantic } from "./theme";
+import { toast } from "./toast";
 
 type Picked = { uri: string; width: number; height: number };
 type Pending = {
@@ -120,7 +126,13 @@ export function PhotoInput({
       latest.current = [...latest.current, photo];
       onChange(latest.current);
       setPending((list) => list.filter((p) => p.key !== item.key));
-    } catch {
+    } catch (error) {
+      // 사진 한도를 넘었으면 다시 시도해도 같으니 칸을 빼고 이유를 알린다
+      if (isPhotoLimitError(error)) {
+        toast(PHOTO_LIMIT_MESSAGE);
+        setPending((list) => list.filter((p) => p.key !== item.key));
+        return;
+      }
       // 실패는 그 칸에 '다시 시도'로 보여 준다 (C2-4)
       setPending((list) =>
         list.map((p) => (p.key === item.key ? { ...p, status: "failed" as const } : p)),

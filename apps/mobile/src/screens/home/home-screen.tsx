@@ -7,7 +7,7 @@ import { LayoutAnimation, Pressable, StyleSheet, View } from "react-native";
 import { petQueries } from "@/entities/pet";
 import { recordQueries } from "@/entities/record";
 import { useDefaultFoodNameResolver, useFeedResultSetResolver } from "@/entities/species";
-import { SuggestionCard, TaskCard, TaskGroup, todayQueries } from "@/entities/task";
+import { nextTaskLine, SuggestionCard, TaskCard, TaskGroup, todayQueries } from "@/entities/task";
 import { AddRecordSheet, EditRecordSheet } from "@/features/record-editor";
 import { useTabBarInset } from "@/features/tab-bar";
 import { useTaskActions } from "@/features/task-actions";
@@ -213,6 +213,7 @@ export function HomeScreen() {
             feedResultSetFor={feedResultSetFor}
             foodNameFor={foodNameFor}
             suggestions={mode === "today" ? stageUnknownPets : []}
+            petNameOf={(id) => pets.data?.find((p) => p.id === id)?.name}
             onWeigh={(pet) =>
               setAddOpen({ petId: pet.id, item: WEIGHT_CODE, entry: "weight_suggest" })
             }
@@ -268,6 +269,7 @@ function TaskList({
   feedResultSetFor,
   foodNameFor,
   suggestions,
+  petNameOf,
   onWeigh,
 }: {
   date: string;
@@ -278,6 +280,7 @@ function TaskList({
   foodNameFor: FoodNameFor;
   /** 단계를 모르는 개체: '체중 재기' 제안 카드 */
   suggestions: Pet[];
+  petNameOf: (petId: string) => string | undefined;
   onWeigh: (pet: Pet) => void;
 }) {
   const [showFinished, setShowFinished] = useState(false);
@@ -328,6 +331,7 @@ function TaskList({
   const skipCount = finished.length - doneCount;
 
   const remaining = todo.length + suggestions.length;
+  const nextLine = nextTaskLine(data.next, petId || !data.next ? null : petNameOf(data.next.petId));
 
   return (
     <View style={styles.section}>
@@ -377,6 +381,24 @@ function TaskList({
             완료 {doneCount}
             {skipCount ? ` · 건너뜀 ${skipCount}` : ""}
           </Text>
+        </View>
+      ) : null}
+      {remaining === 0 && finished.length === 0 ? (
+        <View style={styles.stateCard}>
+          <Text variant="body-lg" weight="semibold" align="center">
+            오늘 할 일이 없어요
+          </Text>
+          {nextLine ? (
+            <Text
+              variant="body-md"
+              weight="medium"
+              color={semantic.mutedForeground}
+              align="center"
+              style={styles.mt4}
+            >
+              {nextLine}
+            </Text>
+          ) : null}
         </View>
       ) : null}
       {finished.length ? (

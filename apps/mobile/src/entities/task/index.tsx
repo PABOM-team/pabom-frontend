@@ -18,7 +18,7 @@ import { colors, radius, semantic } from "@/shared/ui/theme";
 import { CARE_ICON_XML, careIconOf } from "@/shared/ui/care-icons";
 
 // 조회·표시 로직은 웹·앱이 함께 쓰는 @pabom/core 에 있다. 여기는 앱 UI만
-export { taskSubline, taskTitle, todayQueries } from "@pabom/core/entities/task";
+export { nextTaskLine, taskSubline, taskTitle, todayQueries } from "@pabom/core/entities/task";
 export { careIconOf, type CareIconKind } from "@/shared/ui/care-icons";
 
 const CHECK_SIZE = 26;

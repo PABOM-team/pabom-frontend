@@ -96,7 +96,7 @@ type RoutineFields = {
   defaultCycleDays: number | null | undefined;
   minDays: number | null | undefined;
   maxDays: number | null | undefined;
-  cycleSource: "GUIDELINE" | "USER_CUSTOM";
+  cycleSource: string;
   enabled: boolean;
   startDate: string | null;
   nextDueAt: string | null;
@@ -313,7 +313,18 @@ export function toToday(raw: BackendToday, today = format(new Date(), "yyyy-MM-d
       a.petName.localeCompare(b.petName) ||
       compareCareItems(a, b),
   );
-  return { date: raw.date, items };
+  const next = raw.nextUpcoming;
+  return {
+    date: raw.date,
+    items,
+    next: next
+      ? {
+          petId: String(next.petId),
+          careItemName: routineLabel(next.itemCode),
+          dueOn: next.dueDate,
+        }
+      : null,
+  };
 }
 
 // ── 기록 ──────────────────────────────────────────────────
@@ -367,9 +378,11 @@ function toRevision(revision: BackendRevision) {
 
 /**
  * 백엔드는 할 일 체크로 만든 기록도 source=MANUAL로 주고, 직접 기록도 routineId가 붙어
- * 둘을 가를 수 없다 [백엔드 확인 필요]. MANUAL이면 모름(null)으로 두어 라벨을 숨긴다
+ * 둘을 가를 수 없다 [백엔드 확인 필요]. MANUAL이면 모름(null)으로 두어 라벨을 숨긴다.
+ * 인계 카드로 받은 기록(HANDOVER)도 내가 체크한 할 일이 아니라 라벨을 숨긴다
  */
-const methodOf = (source: string): CareRecord["method"] => (source === "MANUAL" ? null : "routine");
+const methodOf = (source: string): CareRecord["method"] =>
+  source === "MANUAL" || source === "HANDOVER" ? null : "routine";
 
 export function toCareRecord(raw: BackendRecord, revisions: BackendRevision[] = []): CareRecord {
   const careItem = raw.itemCode;

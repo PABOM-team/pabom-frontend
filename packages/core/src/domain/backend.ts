@@ -58,7 +58,11 @@ export const backendRecordTypeSchema = z.enum(["DONE", "SKIPPED"]);
 export const timePrecisionSchema = z.enum(["EXACT", "DATE_ONLY"]);
 export const todayStatusSchema = z.enum(["OVERDUE", "DUE", "NEEDS_RESULT", "DONE", "SKIPPED"]);
 export type TodayStatus = z.infer<typeof todayStatusSchema>;
-export const cycleSourceSchema = z.enum(["GUIDELINE", "USER_CUSTOM"]);
+/**
+ * 주기가 정해진 곳: GUIDELINE · USER_CUSTOM · HANDOVER(인계 카드로 받은 체크 리스트).
+ * 화면은 USER_CUSTOM 인지만 본다. 값이 늘어도 개체 상세·체크 리스트가 통째로 막히지 않게 문자열로 받는다
+ */
+export const cycleSourceSchema = z.string();
 /** 관리 루틴 수정 이유 (UpdateRoutineRequest.reason). 앱 화면에는 아직 이유 입력이 없다 */
 export const routineReasonSchema = z.enum([
   "BOTHERSOME",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { taskTitle } from "./task";
+import { nextTaskLine, taskTitle } from "./task";
 
 describe("taskTitle", () => {
   const feed = { title: "급여", recordKind: "intake" } as const;
@@ -17,5 +17,15 @@ describe("taskTitle", () => {
     expect(
       taskTitle({ title: "분무", recordKind: "check", foodName: "인공 사료" }, "귀뚜라미"),
     ).toBe("분무");
+  });
+});
+
+describe("nextTaskLine", () => {
+  const next = { petId: "36", careItemName: "청소", dueOn: "2026-12-21" };
+
+  it("다음 할 일의 날짜·개체·항목을 적고, 한 개체만 볼 때는 이름을 뺀다", () => {
+    expect(nextTaskLine(next, "모찌")).toBe("다음 할 일 · 12월 21일 모찌 청소");
+    expect(nextTaskLine(next)).toBe("다음 할 일 · 12월 21일 청소");
+    expect(nextTaskLine(null)).toBeNull();
   });
 });

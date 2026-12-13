@@ -63,5 +63,7 @@ export function postponeQuickDates(task: Pick<Task, "dueOn">, today: Date) {
 export const todaySchema = z.object({
   date: z.iso.date(),
   items: z.array(taskSchema),
+  /** 조회한 날 뒤로 가장 가까운 할 일. 할 일이 없는 날 안내에 쓴다 */
+  next: z.object({ petId: z.string(), careItemName: z.string(), dueOn: z.iso.date() }).nullable(),
 });
 export type Today = z.infer<typeof todaySchema>;

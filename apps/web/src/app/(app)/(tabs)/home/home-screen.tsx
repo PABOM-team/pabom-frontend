@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import { petQueries } from "@/entities/pet";
 import { recordQueries } from "@/entities/record";
 import { useDefaultFoodNameResolver, useFeedResultSetResolver } from "@/entities/species";
-import { SuggestionCard, TaskCard, TaskGroup, todayQueries } from "@/entities/task";
+import { nextTaskLine, SuggestionCard, TaskCard, TaskGroup, todayQueries } from "@/entities/task";
 import { AddRecordSheet, EditRecordSheet } from "@/features/record-editor";
 import { useTaskActions } from "@/features/task-actions";
 import { setUserProperty, track } from "@pabom/core/analytics/analytics";
@@ -199,6 +199,7 @@ export function HomeScreen() {
             feedResultSetFor={feedResultSetFor}
             foodNameFor={foodNameFor}
             suggestions={mode === "today" ? stageUnknownPets : []}
+            petNameOf={(id) => pets.data?.find((p) => p.id === id)?.name}
             onWeigh={(pet) =>
               setAddOpen({ petId: pet.id, item: WEIGHT_CODE, entry: "weight_suggest" })
             }
@@ -247,6 +248,7 @@ function TaskList({
   feedResultSetFor,
   foodNameFor,
   suggestions,
+  petNameOf,
   onWeigh,
 }: {
   date: string;
@@ -257,6 +259,7 @@ function TaskList({
   foodNameFor: FoodNameFor;
   /** 단계를 모르는 개체: '체중 재기' 제안 카드 */
   suggestions: Pet[];
+  petNameOf: (petId: string) => string | undefined;
   onWeigh: (pet: Pet) => void;
 }) {
   const [showFinished, setShowFinished] = useState(false);
@@ -300,6 +303,7 @@ function TaskList({
   const skipCount = finished.length - doneCount;
 
   const remaining = todo.length + suggestions.length;
+  const nextLine = nextTaskLine(data.next, petId || !data.next ? null : petNameOf(data.next.petId));
 
   return (
     <section className="flex flex-col gap-3">
@@ -343,6 +347,14 @@ function TaskList({
             완료 {doneCount}
             {skipCount ? ` · 건너뜀 ${skipCount}` : ""}
           </p>
+        </div>
+      ) : null}
+      {remaining === 0 && finished.length === 0 ? (
+        <div className={stateCard}>
+          <p className="text-body-lg font-semibold text-foreground">오늘 할 일이 없어요</p>
+          {nextLine ? (
+            <p className="mt-1 text-body-md font-medium text-muted-foreground">{nextLine}</p>
+          ) : null}
         </div>
       ) : null}
       {finished.length ? (

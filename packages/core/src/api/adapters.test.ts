@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { backendTodaySchema, type BackendTask, type BackendToday } from "../domain/backend";
+import {
+  backendPetRoutineSchema,
+  backendTodaySchema,
+  type BackendTask,
+  type BackendToday,
+} from "../domain/backend";
 import { intakeOptionsFor } from "../domain/care";
-import { newRequestId, toCompleteRequest, toToday } from "./adapters";
+import { newRequestId, toCompleteRequest, toRoutine, toToday } from "./adapters";
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -61,6 +66,19 @@ describe("toToday", () => {
     const [item] = toToday(raw, "2026-11-21").items;
     expect(item?.routineId).toBe("285");
     expect(item?.originalDueOn).toBe("2026-11-21");
+  });
+
+  it("할 일이 없는 날에는 다음 할 일을 넘긴다", () => {
+    const raw = {
+      ...today("2026-12-13", []),
+      nextUpcoming: { routineId: 298, petId: 39, itemCode: "CLEAN", dueDate: "2026-12-28" },
+    };
+    expect(toToday(raw, "2026-12-13")).toEqual({
+      date: "2026-12-13",
+      items: [],
+      next: { petId: "39", careItemName: "청소", dueOn: "2026-12-28" },
+    });
+    expect(toToday(today("2026-12-13", []), "2026-12-13").next).toBeNull();
   });
 
   it("오늘은 밀린 할 일(OVERDUE)도 그대로 보여 준다", () => {
@@ -129,5 +147,34 @@ describe("인공 사료(DIET) 급여 결과", () => {
       "none",
       "unobserved",
     ]);
+  });
+});
+
+describe("toRoutine", () => {
+  const raw = {
+    routineId: 11,
+    petId: 1,
+    careItemCode: "FEED",
+    careItemName: "급여",
+    active: true,
+    intervalDays: 2,
+    defaultCycleDays: 2,
+    minDays: 1,
+    maxDays: 3,
+    isOutOfRange: false,
+    nextDueAt: "2026-12-13T12:00:00+09:00",
+    startDate: "2026-12-13",
+    guidelineVersion: "v1.2",
+    recordType: "FEED",
+    foodName: null,
+    description: null,
+  };
+  const customized = (cycleSource: string) =>
+    toRoutine(backendPetRoutineSchema.parse({ ...raw, cycleSource })).customized;
+
+  it("인계 카드로 받은 체크 리스트(HANDOVER)도 받는다. 내가 정한 주기로 보지 않는다", () => {
+    expect(customized("HANDOVER")).toBe(false);
+    expect(customized("GUIDELINE")).toBe(false);
+    expect(customized("USER_CUSTOM")).toBe(true);
   });
 });

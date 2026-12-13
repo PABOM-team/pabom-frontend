@@ -9,7 +9,7 @@ import { Badge } from "@/shared/ui/display";
 import { CheckIcon, MinusIcon, PlusIcon } from "@/shared/ui/icons";
 
 // 조회·표시 로직은 웹·앱이 함께 쓰는 @pabom/core 에 있다. 여기는 웹 UI만
-export { taskSubline, taskTitle, todayQueries } from "@pabom/core/entities/task";
+export { nextTaskLine, taskSubline, taskTitle, todayQueries } from "@pabom/core/entities/task";
 export { careIconOf, type CareIconKind } from "@/shared/ui/care-icons";
 
 /** 할 일 아이콘 (Figma '할 일 아이콘'): 회색 둥근 네모(36, 모서리 12) 안 22px 그림 */

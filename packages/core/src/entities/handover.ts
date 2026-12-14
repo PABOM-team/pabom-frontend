@@ -5,6 +5,7 @@ import { getApiError, getErrorMessage, getHttpStatus } from "../api/errors";
 import { queryKeys } from "../api/query-keys";
 import { formatInterval, INTAKE_LABEL, isWeightItem, type Intake } from "../domain/care";
 import {
+  HANDOVER_PHOTO_MAX,
   HANDOVER_RECORD_DAYS_MAX,
   HANDOVER_VALID_DAYS,
   type HandoverActivePreview,
@@ -76,7 +77,21 @@ export const countRecordsWithin = (times: readonly string[], days: number, today
 export const expiryIfCreatedOn = (today: string) =>
   formatMonthDayKo(addDays(fromYmd(today), HANDOVER_VALID_DAYS));
 
-export const HANDOVER_ALWAYS_LINE = "이름 · 종 · 모프 · 생애 단계 · 대표 사진 · 분양일";
+export const HANDOVER_ALWAYS_LINE = "개체 사진 · 이름 · 종 · 모프 · 생애 단계 · 분양일";
+
+// ── 사진 고르기 (Figma T01 사진 고르기 2차 · 대표 1 + 최대 10장) ──
+
+/** 1/2 화면 사진 줄 설명. 고르기 전엔 안내, 고른 뒤엔 대표 사진과 고른 장 수 */
+export const handoverPhotoLine = (picked: number) =>
+  picked > 0 ? `대표 1장 + 사진 ${picked}장` : `직접 골라요 · 최대 ${HANDOVER_PHOTO_MAX}장`;
+
+export const HANDOVER_PHOTO_PICK_HINT = `대표 사진 1장은 꼭 넘어가요 · 최대 ${HANDOVER_PHOTO_MAX}장까지 더 골라요`;
+/** 기록에 붙인 사진이 하나도 없을 때 */
+export const HANDOVER_PHOTO_EMPTY_HINT = "기록에 붙인 사진이 없어요. 대표 사진만 넘어가요";
+export const HANDOVER_PHOTO_COVER_ONLY = "대표 사진만 넘기기";
+export const HANDOVER_PHOTO_LIMIT = `최대 ${HANDOVER_PHOTO_MAX}장까지 고를 수 있어요`;
+/** 대표 사진은 세지 않는다 */
+export const handoverPhotoDone = (picked: number) => `${picked}장 선택 완료`;
 
 type RoutineLike = { careItemName: string; intervalDays: number | null };
 

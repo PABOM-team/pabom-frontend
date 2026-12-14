@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { albumQueries } from "@/entities/album";
 import { PetPhoto, petSpeciesLine } from "@/entities/pet";
 import { track } from "@pabom/core/analytics/analytics";
 import { createHandoverTracker } from "@pabom/core/analytics/handover-tracker";
@@ -28,6 +27,7 @@ import {
   expiryIfCreatedOn,
   HANDOVER_ALWAYS_LINE,
   handoverCreateError,
+  handoverPhotoLine,
   handoverQueries,
   handoverRoutinesLine,
   handoverScopeLine,
@@ -38,16 +38,15 @@ import { formatMonthDayKo, todayYmd } from "@pabom/core/lib/date";
 import { trackSaveFail } from "@/shared/lib/track-save-fail";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
-import { DateField } from "@/shared/ui/calendar";
 import { ChipGroup } from "@/shared/ui/chip";
 import { InfoBox, StepProgress } from "@/shared/ui/display";
-import { Field, Switch } from "@/shared/ui/form";
+import { Switch } from "@/shared/ui/form";
 import { Group, GroupRow, RoundThumb, RowText, SectionLabel } from "@/shared/ui/group";
 import { CheckIcon, XIcon } from "@/shared/ui/icons";
 import { Screen, ScreenBody, ScreenFooter } from "@/shared/ui/screen";
 import { toast } from "@/shared/ui/toast";
 import { IconButton, TopBar } from "@/shared/ui/top-bar";
-import { PhotoPickerSheet, type PickedPhoto } from "./photo-picker-sheet";
+import { PhotoPickerStep, type PickedPhoto } from "./photo-picker-step";
 import { QrSheet } from "./qr-sheet";
 import { shareLink } from "./share";
 
@@ -59,12 +58,18 @@ type Draft = {
   nickname: boolean;
 };
 
-/** SCR-T01 인계 카드 만들기: 고르기 → 받는 분에게 보이는 모습 → 공유 */
+type Step = "scope" | "photos" | "preview";
+
+/** Figma: X 를 누르면 개체 상세로 디졸브 0.2초 (ease-out) */
+const LEAVE_MS = 200;
+
+/** SCR-T01 인계 카드 만들기: 고르기(· 사진 고르기) → 받는 분에게 보이는 모습 → 공유 */
 export function CreateHandoverFlow({ pet, routines }: { pet: Pet; routines: Routine[] }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [today] = useState(todayYmd);
-  const [step, setStep] = useState<"scope" | "preview">("scope");
+  const [step, setStep] = useState<Step>("scope");
+  const [leaving, setLeaving] = useState(false);
   const [created, setCreated] = useState<HandoverCreated | null>(null);
   const [draft, setDraft] = useState<Draft>(() => ({
     handoverDate: today,
@@ -81,11 +86,15 @@ export function CreateHandoverFlow({ pet, routines }: { pet: Pet; routines: Rout
     return () => handoverTracker.unmount();
   }, [handoverTracker]);
 
-  const goTo = (next: "scope" | "preview") => {
-    handoverTracker.step(next);
+  const goTo = (next: Step) => {
+    if (next !== "photos") handoverTracker.step(next);
     setStep(next);
   };
   const leave = () => router.replace(`/pets/${pet.id}`);
+  const dissolve = () => {
+    setLeaving(true);
+    setTimeout(leave, LEAVE_MS);
+  };
 
   const create = useMutation({
     mutationFn: () => {
@@ -108,32 +117,48 @@ export function CreateHandoverFlow({ pet, routines }: { pet: Pet; routines: Rout
     },
   });
 
-  if (created) return <CreatedView pet={pet} draft={draft} card={created} onClose={leave} />;
+  const fade = cn("transition-opacity duration-200 ease-out", leaving && "opacity-0");
+  if (created) {
+    return (
+      <CreatedView pet={pet} draft={draft} card={created} className={fade} onClose={dissolve} />
+    );
+  }
 
   return (
-    <Screen>
+    <Screen className={fade}>
       <TopBar
-        title="인계 카드 만들기"
-        onLeading={step === "preview" ? () => goTo("scope") : leave}
+        title={step === "photos" ? "사진 고르기" : "인계 카드 만들기"}
+        onLeading={step === "scope" ? leave : () => goTo("scope")}
         trailing={
-          <IconButton aria-label="닫기" onClick={leave}>
+          <IconButton aria-label="닫기" onClick={dissolve}>
             <XIcon />
           </IconButton>
         }
       />
       <StepProgress
-        step={step === "scope" ? 1 : 2}
+        step={step === "preview" ? 2 : 1}
         total={2}
-        label={step === "scope" ? "넘길 정보" : "미리보기"}
+        label={step === "preview" ? "미리보기" : "넘길 정보"}
         className="shrink-0 px-4 pt-1 pb-2"
       />
-      {step === "scope" ? (
+      {step === "photos" ? (
+        <PhotoPickerStep
+          petId={pet.id}
+          coverUrl={pet.photoUrl}
+          value={draft.photos}
+          onDone={(photos) => {
+            setDraft((d) => ({ ...d, photos }));
+            setStep("scope");
+          }}
+        />
+      ) : step === "scope" ? (
         <ScopeStep
           pet={pet}
           routines={routines}
           today={today}
           draft={draft}
           onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))}
+          onPickPhotos={() => goTo("photos")}
           onNext={() => goTo("preview")}
         />
       ) : (
@@ -165,6 +190,7 @@ function ScopeStep({
   today,
   draft,
   onChange,
+  onPickPhotos,
   onNext,
 }: {
   pet: Pet;
@@ -172,12 +198,10 @@ function ScopeStep({
   today: string;
   draft: Draft;
   onChange: (patch: Partial<Draft>) => void;
+  onPickPhotos: () => void;
   onNext: () => void;
 }) {
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const album = useQuery(albumQueries.summary(pet.id));
   const times = useQuery(handoverQueries.recordTimes(pet.id, today));
-  const photoTotal = album.data?.photoCount ?? 0;
   const count = times.data ? countRecordsWithin(times.data, draft.recordDays, today) : null;
 
   return (
@@ -192,20 +216,6 @@ function ScopeStep({
             <RowText title="항상 넘어가요" description={HANDOVER_ALWAYS_LINE} />
           </GroupRow>
         </Group>
-        <Field
-          label="분양일"
-          htmlFor="handover-date"
-          hint="받는 분의 등록 화면에 미리 채워져요"
-          className="mt-1"
-        >
-          <DateField
-            id="handover-date"
-            title="분양일"
-            value={draft.handoverDate}
-            min={today}
-            onChange={(handoverDate) => onChange({ handoverDate })}
-          />
-        </Field>
 
         <SectionLabel inGap>골라서 넘겨요</SectionLabel>
         <Group>
@@ -221,26 +231,15 @@ function ScopeStep({
             title="사진"
             description={
               draft.photos.length > 0 ? (
-                <button
-                  type="button"
-                  className="font-medium text-primary"
-                  onClick={() => setPickerOpen(true)}
-                >
-                  {draft.photos.length}장 골랐어요 · 다시 고르기
+                <button type="button" className="text-left" onClick={onPickPhotos}>
+                  {handoverPhotoLine(draft.photos.length)}
                 </button>
-              ) : album.isPending ? (
-                "앨범 확인 중"
-              ) : album.isError ? (
-                "앨범을 불러오지 못했어요"
-              ) : photoTotal > 0 ? (
-                `앨범 ${photoTotal}장`
               ) : (
-                "앨범에 사진이 없어요"
+                handoverPhotoLine(0)
               )
             }
             checked={draft.photos.length > 0}
-            disabled={photoTotal === 0}
-            onChange={(on) => (on ? setPickerOpen(true) : onChange({ photos: [] }))}
+            onChange={(on) => (on ? onPickPhotos() : onChange({ photos: [] }))}
           />
           <SwitchRow
             divider
@@ -261,28 +260,12 @@ function ScopeStep({
           value={draft.recordDays}
           onChange={(recordDays) => recordDays && onChange({ recordDays })}
         />
-        {count === 0 ? (
-          <InfoBox tone="primary">
-            이 기간에 남긴 기록이 없어요. 카드를 만들려면 기록이 하나 이상 있어야 해요.
-          </InfoBox>
-        ) : (
-          <p className="text-body-md font-medium text-muted-foreground">
-            {count === null ? "고른 기간의 기록이" : `기록 ${count}개가`} 메모와 함께 넘어가요
-          </p>
-        )}
       </ScreenBody>
       <ScreenFooter className="px-4">
         <Button size="xl" disabled={count === 0 || times.isPending} onClick={onNext}>
           다음
         </Button>
       </ScreenFooter>
-      <PhotoPickerSheet
-        petId={pet.id}
-        open={pickerOpen}
-        value={draft.photos}
-        onOpenChange={setPickerOpen}
-        onChange={(photos) => onChange({ photos })}
-      />
     </>
   );
 }
@@ -416,16 +399,18 @@ function CreatedView({
   pet,
   draft,
   card,
+  className,
   onClose,
 }: {
   pet: Pet;
   draft: Draft;
   card: HandoverCreated;
+  className?: string;
   onClose: () => void;
 }) {
   const [qrOpen, setQrOpen] = useState(false);
   return (
-    <Screen>
+    <Screen className={className}>
       <TopBar
         leading="none"
         trailing={

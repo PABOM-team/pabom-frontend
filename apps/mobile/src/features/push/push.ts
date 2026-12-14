@@ -88,35 +88,63 @@ const appVariant = (): AppVariant =>
     ? "DEVELOPMENT"
     : "PRODUCTION";
 
-async function getExpoPushToken() {
+async function getExpoPushToken(devicePushToken: Notifications.DevicePushToken) {
   const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
   if (!projectId) throw new Error("EAS projectId 가 없어 푸시 토큰을 받을 수 없어요.");
-  const { data } = await Notifications.getExpoPushTokenAsync({ projectId });
+  const { data } = await Notifications.getExpoPushTokenAsync({ projectId, devicePushToken });
   return expoPushTokenSchema.parse(data);
 }
 
 /**
- * 권한이 있으면 이 기기 토큰을 서버에 등록한다. 권한 창은 띄우지 않는다.
- * 같은 토큰을 다시 보내도 되는 멱등 API라 앱을 켤 때·로그인할 때마다 부른다.
- * 오프라인·시뮬레이터 등으로 토큰을 못 받으면 조용히 넘어가고 다음 기회에 다시 한다
+ * 등록은 한 번에 하나씩 차례로 돈다. 앱 시작·권한 허용·토큰 이벤트가 겹쳐도
+ * 앞 등록이 끝난 뒤 다음 것이 '방금 등록한 토큰인지'를 보고 건너뛸 수 있다
  */
-export async function syncPushToken(): Promise<string | null> {
+const queue: { tail: Promise<unknown> } = { tail: Promise.resolve() };
+/** 이번 앱 실행에서 마지막으로 서버에 등록한 기기 토큰(APNs·FCM) */
+const registered: { device: unknown } = { device: null };
+
+async function registerPushToken(
+  devicePushToken?: Notifications.DevicePushToken,
+): Promise<string | null> {
   if (Platform.OS === "web") return null;
   if ((await getPushPermission()) !== "granted") return null;
   try {
     await ensureChannel();
-    const token = await getExpoPushToken();
+    // iOS 는 기기 토큰을 받을 때마다 토큰 이벤트를 보낸다. 그 이벤트로 온 토큰을 방금 등록했으면 다시 보내지 않는다
+    if (devicePushToken && devicePushToken.data === registered.device) return null;
+    // 기기 토큰을 한 번만 받아 Expo 토큰에 넘긴다. 넘기지 않으면 getExpoPushTokenAsync 가 다시 받으면서
+    // 토큰 이벤트가 또 나고, 이벤트 → 등록 → 이벤트로 끝없이 돈다 (실기기에서 PUT /push-tokens 폭주)
+    const device = devicePushToken ?? (await Notifications.getDevicePushTokenAsync());
+    const token = await getExpoPushToken(device);
     await pushTokensApi.register({
       token,
       platform: Platform.OS === "ios" ? "IOS" : "ANDROID",
       appVariant: appVariant(),
     });
+    registered.device = device.data;
     await SecureStore.setItemAsync(REGISTERED_TOKEN_KEY, token);
     return token;
   } catch (error) {
     if (__DEV__) console.warn("[push] 토큰 등록 실패", error);
     return null;
   }
+}
+
+/**
+ * 권한이 있으면 이 기기 토큰을 서버에 등록한다. 권한 창은 띄우지 않는다.
+ * 같은 토큰을 다시 보내도 되는 멱등 API라 앱을 켤 때·로그인할 때마다 부른다.
+ * 토큰 이벤트에서 부를 때는 이벤트로 온 기기 토큰을 넘긴다.
+ * 오프라인·시뮬레이터 등으로 토큰을 못 받으면 조용히 넘어가고 다음 기회에 다시 한다
+ */
+export function syncPushToken(devicePushToken?: Notifications.DevicePushToken) {
+  const run = queue.tail.then(() => registerPushToken(devicePushToken));
+  queue.tail = run;
+  return run;
+}
+
+/** 토큰이 바뀌면(앱 재설치·OS 갱신) 다시 등록한다. 돌려준 구독을 지우면 멈춘다 */
+export function watchPushToken() {
+  return Notifications.addPushTokenListener((token) => void syncPushToken(token));
 }
 
 /**
@@ -132,5 +160,6 @@ export async function unregisterPushToken() {
 
 /** 회원 탈퇴 뒤처럼 서버가 이미 지운 경우 기기에 남은 값만 지운다 */
 export function forgetPushToken() {
+  registered.device = null;
   return SecureStore.deleteItemAsync(REGISTERED_TOKEN_KEY).catch(() => undefined);
 }

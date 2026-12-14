@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 import { setUserProperty } from "@pabom/core/analytics/analytics";
 import { notificationTarget } from "@pabom/core/domain/notification";
-import { getPushPermission, syncPushToken, type PushPermission } from "./push";
+import { getPushPermission, syncPushToken, watchPushToken, type PushPermission } from "./push";
 import { trackPushOpen } from "./push-events";
 
 /**
@@ -18,7 +18,7 @@ export function usePushTokenSync() {
     void getPushPermission()
       .then((permission) => setUserProperty("push_allowed", permission))
       .catch(() => undefined);
-    const subscription = Notifications.addPushTokenListener(() => void syncPushToken());
+    const subscription = watchPushToken();
     return () => subscription.remove();
   }, []);
 }

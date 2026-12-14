@@ -26,7 +26,7 @@ export function PastRecordRow({
   onPhotoClick?: () => void;
 }) {
   const photo = record.photos[0];
-  const title = describeRecord(photo ? { ...record, photos: [] } : record, feedResultSet);
+  const title = describeRecord(record, feedResultSet);
   const subline = [record.petName, record.memo].filter(Boolean).join(" · ");
   const time = formatTime(record.occurredAt);
 

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
 import { useState } from "react";
 import { petQueries } from "@/entities/pet";
-import { recordQueries } from "@/entities/record";
+import { recordPhotoCaption, recordQueries } from "@/entities/record";
 import { useDefaultFoodNameResolver, useFeedResultSet } from "@/entities/species";
 import { track } from "@pabom/core/analytics/analytics";
 import { careItemValue, failReason } from "@pabom/core/analytics/values";
@@ -181,9 +181,6 @@ export function EditRecordSheet({
         : kind === "memo"
           ? `${record.petName}에게 무슨 일이 있었나요?`
           : `${record.petName} · ${record.careItemName} · ${formatDayLabel(ymdOf(record.occurredAt))}`;
-  const viewerCaption = record
-    ? `${record.petName} · ${record.careItemName} · ${formatDayLabel(ymdOf(record.occurredAt))}`
-    : "";
 
   const memoAndPhotos = (label: string, placeholder: string) =>
     draft ? (
@@ -297,14 +294,8 @@ export function EditRecordSheet({
         onOpenChange={(o) => !o && setViewer(null)}
         photos={draft?.photos ?? []}
         initialIndex={viewer ?? 0}
-        caption={
-          record ? (
-            <>
-              <p className="font-bold">{viewerCaption}</p>
-              {record.memo ? <p>{record.memo}</p> : null}
-            </>
-          ) : null
-        }
+        title={record ? recordPhotoCaption(record) : undefined}
+        memo={record?.memo}
       />
     </>
   );

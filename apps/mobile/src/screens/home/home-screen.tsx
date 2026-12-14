@@ -5,7 +5,7 @@ import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { LayoutAnimation, Pressable, StyleSheet, View } from "react-native";
 import { petQueries } from "@/entities/pet";
-import { recordQueries } from "@/entities/record";
+import { recordPhotoCaption, recordQueries } from "@/entities/record";
 import { useDefaultFoodNameResolver, useFeedResultSetResolver } from "@/entities/species";
 import { nextTaskLine, SuggestionCard, TaskCard, TaskGroup, todayQueries } from "@/entities/task";
 import { AddRecordSheet, EditRecordSheet } from "@/features/record-editor";
@@ -18,20 +18,13 @@ import { isWeightItem, WEIGHT_CODE } from "@pabom/core/domain/care";
 import type { Pet } from "@pabom/core/domain/pet";
 import { isKnownStage, type FeedResultSet, type SpeciesId } from "@pabom/core/domain/species";
 import type { CareRecord } from "@pabom/core/domain/record";
-import {
-  formatDayLabel,
-  formatRelativeDay,
-  fromYmd,
-  toYmd,
-  todayYmd,
-  ymdOf,
-} from "@pabom/core/lib/date";
+import { formatRelativeDay, fromYmd, toYmd, todayYmd, ymdOf } from "@pabom/core/lib/date";
 import { LoadError, Skeleton } from "@/shared/ui/display";
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon, PlusIcon } from "@/shared/ui/icons";
 import { PhotoViewer } from "@/shared/ui/photo-viewer";
 import { Screen, ScreenBody } from "@/shared/ui/screen";
 import { Text } from "@/shared/ui/text";
-import { colors, radius, semantic } from "@/shared/ui/theme";
+import { radius, semantic } from "@/shared/ui/theme";
 import { PastRecordRow } from "./past-record-row";
 import { HOME_GUTTER, PetFilterRow, WeekStrip } from "./week-strip";
 import { ZoomPressable } from "@/shared/ui/zoom-link";
@@ -496,21 +489,8 @@ function PastDay({
         open={Boolean(viewing)}
         onOpenChange={(o) => !o && setViewing(null)}
         photos={viewing?.photos ?? []}
-        caption={
-          viewing ? (
-            <>
-              <Text variant="body-lg" weight="bold" color={colors.white}>
-                {viewing.petName} · {viewing.careItemName} ·{" "}
-                {formatDayLabel(ymdOf(viewing.occurredAt))}
-              </Text>
-              {viewing.memo ? (
-                <Text variant="body-lg" color={colors.white}>
-                  {viewing.memo}
-                </Text>
-              ) : null}
-            </>
-          ) : null
-        }
+        title={viewing ? recordPhotoCaption(viewing) : undefined}
+        memo={viewing?.memo}
       />
     </View>
   );

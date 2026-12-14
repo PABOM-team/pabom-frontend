@@ -23,7 +23,7 @@ import {
 import { petQueries } from "@/entities/pet";
 import { getHttpStatus } from "@pabom/core/api/errors";
 import type { AlbumItem } from "@pabom/core/domain/album";
-import { LoadError, Skeleton, Spinner, StateMessage } from "@/shared/ui/display";
+import { LoadError, Skeleton, Spinner } from "@/shared/ui/display";
 import { PhotoViewer } from "@/shared/ui/photo-viewer";
 import { Screen } from "@/shared/ui/screen";
 import { Text } from "@/shared/ui/text";
@@ -81,7 +81,7 @@ export function AlbumFeedScreen() {
     offsets.current.set(id, y);
     if (placed.current || searching || id !== target?.id) return;
     placed.current = true;
-    scroller.current?.scrollTo({ y: Math.max(y - 8, 0), animated: false });
+    scroller.current?.scrollTo({ y: Math.max(y - 6, 0), animated: false });
     setCurrent(Math.max(startIndex, 0));
   };
 
@@ -131,9 +131,7 @@ export function AlbumFeedScreen() {
         </View>
       ) : query.isError ? (
         <LoadError screen="pet_album_feed" error={query.error} onRetry={() => query.refetch()} />
-      ) : items.length === 0 ? (
-        <StateMessage icon={null} title="사진이 없어요" style={styles.center} />
-      ) : (
+      ) : items.length === 0 ? null : (
         <ScrollView
           ref={scroller}
           style={{ flex: 1 }}
@@ -161,20 +159,8 @@ export function AlbumFeedScreen() {
         onOpenChange={(open) => !open && setViewing(null)}
         photos={viewing?.item.photos ?? []}
         initialIndex={viewing?.index ?? 0}
-        caption={
-          viewing ? (
-            <>
-              <Text variant="body-lg" weight="bold" color={colors.white}>
-                {albumCaptionLine(pet.data?.pet.name, viewing.item)}
-              </Text>
-              {viewing.item.memo ? (
-                <Text variant="body-lg" color={colors.white}>
-                  {viewing.item.memo}
-                </Text>
-              ) : null}
-            </>
-          ) : null
-        }
+        title={viewing ? albumCaptionLine(pet.data?.pet.name, viewing.item) : undefined}
+        memo={viewing?.item.memo}
       />
     </Screen>
   );
@@ -268,9 +254,8 @@ function AlbumCard({
 
 const styles = StyleSheet.create({
   position: { paddingRight: 10 },
-  skeletons: { gap: 12, paddingHorizontal: GUTTER, paddingTop: 8 },
-  center: { flex: 1, justifyContent: "center" },
-  list: { gap: CARD_GAP, paddingHorizontal: GUTTER, paddingTop: 8, paddingBottom: 40 },
+  skeletons: { gap: 12, paddingHorizontal: GUTTER, paddingTop: 6 },
+  list: { gap: CARD_GAP, paddingHorizontal: GUTTER, paddingTop: 6, paddingBottom: 40 },
   card: { overflow: "hidden", borderRadius: radius["2xl"], backgroundColor: semantic.card },
   counter: {
     position: "absolute",
@@ -278,7 +263,7 @@ const styles = StyleSheet.create({
     right: 16,
     height: 24,
     justifyContent: "center",
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     borderRadius: radius.full,
     backgroundColor: "rgba(0, 0, 0, 0.5)",
   },

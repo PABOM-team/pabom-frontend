@@ -114,7 +114,7 @@ it("칩을 고르면 주소의 종류만 바꾸고, 그 종류만 불러온다",
   );
 });
 
-it("사진이 하나도 없으면 빈 화면을 보여 준다", async () => {
+it("사진이 하나도 없으면 칸 수만 보이고 격자는 그리지 않는다 (디자인에 없는 안내 글은 두지 않는다)", async () => {
   vi.spyOn(albumApi, "summary").mockResolvedValue({
     photoCount: 0,
     itemCount: 0,
@@ -123,5 +123,17 @@ it("사진이 하나도 없으면 빈 화면을 보여 준다", async () => {
   });
   vi.spyOn(albumApi, "list").mockResolvedValue({ items: [], nextCursor: null });
   renderScreen();
-  expect(await screen.findByText("아직 사진이 없어요")).toBeInTheDocument();
+  expect(await screen.findByText("기록 0개 · 사진 0장")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /사진.*보기/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("main")).not.toBeInTheDocument();
+});
+
+it("고른 칩은 굵게(bold), 나머지는 보통(medium)으로 그린다 (Figma ②)", async () => {
+  vi.spyOn(albumApi, "summary").mockResolvedValue(summary);
+  vi.spyOn(albumApi, "list").mockResolvedValue({ items: [], nextCursor: null });
+  renderScreen();
+  expect(await screen.findByRole("button", { name: "급여", pressed: false })).toHaveClass(
+    "font-medium",
+  );
+  expect(screen.getByRole("button", { name: "전체", pressed: true })).toHaveClass("font-bold");
 });

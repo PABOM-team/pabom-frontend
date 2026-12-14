@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { petQueries } from "@/entities/pet";
-import { recordQueries } from "@/entities/record";
+import { recordPhotoCaption, recordQueries } from "@/entities/record";
 import { useDefaultFoodNameResolver, useFeedResultSetResolver } from "@/entities/species";
 import { nextTaskLine, SuggestionCard, TaskCard, TaskGroup, todayQueries } from "@/entities/task";
 import { AddRecordSheet, EditRecordSheet } from "@/features/record-editor";
@@ -20,14 +20,7 @@ import { isWeightItem, WEIGHT_CODE } from "@pabom/core/domain/care";
 import type { Pet } from "@pabom/core/domain/pet";
 import { isKnownStage, type FeedResultSet, type SpeciesId } from "@pabom/core/domain/species";
 import type { CareRecord } from "@pabom/core/domain/record";
-import {
-  formatDayLabel,
-  formatRelativeDay,
-  fromYmd,
-  toYmd,
-  todayYmd,
-  ymdOf,
-} from "@pabom/core/lib/date";
+import { formatRelativeDay, fromYmd, toYmd, todayYmd, ymdOf } from "@pabom/core/lib/date";
 import { cn } from "@/shared/lib/utils";
 import { LoadError, Skeleton } from "@/shared/ui/display";
 import { PhotoViewer } from "@/shared/ui/photo-viewer";
@@ -450,17 +443,8 @@ function PastDay({
         open={Boolean(viewing)}
         onOpenChange={(o) => !o && setViewing(null)}
         photos={viewing?.photos ?? []}
-        caption={
-          viewing ? (
-            <>
-              <p className="font-bold">
-                {viewing.petName} · {viewing.careItemName} ·{" "}
-                {formatDayLabel(ymdOf(viewing.occurredAt))}
-              </p>
-              {viewing.memo ? <p>{viewing.memo}</p> : null}
-            </>
-          ) : null
-        }
+        title={viewing ? recordPhotoCaption(viewing) : undefined}
+        memo={viewing?.memo}
       />
     </section>
   );

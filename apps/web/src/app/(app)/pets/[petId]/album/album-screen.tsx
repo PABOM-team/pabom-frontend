@@ -15,8 +15,7 @@ import {
 import { petQueries } from "@/entities/pet";
 import { getHttpStatus } from "@pabom/core/api/errors";
 import { cn } from "@/shared/lib/utils";
-import { LoadError, Skeleton, Spinner, StateMessage } from "@/shared/ui/display";
-import { PhotographIcon } from "@/shared/ui/icons";
+import { LoadError, Skeleton, Spinner } from "@/shared/ui/display";
 import { Screen } from "@/shared/ui/screen";
 import { TopBar } from "@/shared/ui/top-bar";
 
@@ -49,7 +48,7 @@ export function AlbumScreen() {
         // 칩을 골라 두었어도 '전체'로 돌아가지 않고 바로 개체 상세로 (Figma ②의 ‹)
         fallbackHref={`/pets/${petId}`}
       />
-      <div className="flex shrink-0 flex-col gap-3 px-4 pt-2 pb-2.5">
+      <div className="flex shrink-0 flex-col gap-4 px-4 pt-2.5">
         <div
           role="group"
           aria-label="사진 종류"
@@ -64,10 +63,10 @@ export function AlbumScreen() {
                 aria-pressed={on}
                 onClick={() => router.replace(albumHref(petId, { kind: code }), { scroll: false })}
                 className={cn(
-                  "shrink-0 rounded-full px-3.5 py-[7px] text-body-lg font-semibold transition-colors",
+                  "shrink-0 rounded-full px-3.5 py-[7px] text-body-lg transition-colors",
                   on
-                    ? "bg-inverse text-inverse-foreground"
-                    : "bg-card text-secondary-text hover:bg-gray-200",
+                    ? "bg-inverse font-bold text-inverse-foreground"
+                    : "bg-card font-medium text-secondary-text hover:bg-gray-200",
                 )}
               >
                 {label}
@@ -85,14 +84,7 @@ export function AlbumScreen() {
       </div>
       {summary.isError ? (
         <LoadError screen="pet_album" error={summary.error} onRetry={() => summary.refetch()} />
-      ) : summary.data?.photoCount === 0 ? (
-        <StateMessage
-          icon={<PhotographIcon />}
-          title="아직 사진이 없어요"
-          description={"기록에 사진을 붙이면\n여기에 모여요"}
-          className="flex-1 justify-center"
-        />
-      ) : (
+      ) : summary.data?.photoCount === 0 ? null : (
         <AlbumGrid
           // 칩을 바꾸면 그 종류의 첫 쪽부터 (커서 초기화)
           key={active ?? "all"}
@@ -145,7 +137,7 @@ function AlbumGrid({
 
   if (query.isPending) {
     return (
-      <div className="grid grid-cols-3 gap-[5px] px-4 pt-2.5">
+      <div className="grid grid-cols-3 gap-[5px] px-4 pt-[11px]">
         {Array.from({ length: 9 }, (_, i) => (
           <Skeleton key={i} className="aspect-square rounded-lg" />
         ))}
@@ -162,17 +154,13 @@ function AlbumGrid({
     <main
       ref={scroller}
       onScroll={(e) => scrollMemory.set(memoryKey, e.currentTarget.scrollTop)}
-      className="min-h-0 flex-1 animate-in overflow-y-auto overscroll-contain px-4 pt-2.5 pb-10 duration-250 ease-out fade-in-0"
+      className="min-h-0 flex-1 animate-in overflow-y-auto overscroll-contain px-4 pt-[11px] pb-10 duration-250 ease-out fade-in-0"
     >
-      {items.length === 0 ? (
-        <StateMessage compact icon={null} title="이 종류의 사진이 없어요" className="pt-20" />
-      ) : (
-        <div className="grid grid-cols-3 gap-[5px]">
-          {items.map((item) => (
-            <AlbumTile key={item.id} petId={petId} item={item} onClick={() => onOpen(item.id)} />
-          ))}
-        </div>
-      )}
+      <div className="grid grid-cols-3 gap-[5px]">
+        {items.map((item) => (
+          <AlbumTile key={item.id} petId={petId} item={item} onClick={() => onOpen(item.id)} />
+        ))}
+      </div>
       <div ref={sentinel} className="flex justify-center py-5">
         {isFetchingNextPage ? <Spinner /> : null}
       </div>

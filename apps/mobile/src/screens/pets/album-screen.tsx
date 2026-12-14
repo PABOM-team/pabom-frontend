@@ -19,8 +19,7 @@ import {
 } from "@/entities/album";
 import { petQueries } from "@/entities/pet";
 import { getHttpStatus } from "@pabom/core/api/errors";
-import { LoadError, Skeleton, Spinner, StateMessage } from "@/shared/ui/display";
-import { PhotographIcon } from "@/shared/ui/icons";
+import { LoadError, Skeleton, Spinner } from "@/shared/ui/display";
 import { Screen } from "@/shared/ui/screen";
 import { Text } from "@/shared/ui/text";
 import { radius, semantic } from "@/shared/ui/theme";
@@ -74,7 +73,7 @@ export function AlbumScreen() {
               >
                 <Text
                   variant="body-lg"
-                  weight="semibold"
+                  weight={on ? "bold" : "medium"}
                   color={on ? semantic.inverseForeground : semantic.secondaryText}
                 >
                   {label}
@@ -93,14 +92,7 @@ export function AlbumScreen() {
       </View>
       {summary.isError ? (
         <LoadError screen="pet_album" error={summary.error} onRetry={() => summary.refetch()} />
-      ) : summary.data?.photoCount === 0 ? (
-        <StateMessage
-          icon={<PhotographIcon />}
-          title="아직 사진이 없어요"
-          description={"기록에 사진을 붙이면\n여기에 모여요"}
-          style={styles.center}
-        />
-      ) : (
+      ) : summary.data?.photoCount === 0 ? null : (
         <AlbumGrid
           // 칩을 바꾸면 그 종류의 첫 쪽부터 (커서 초기화)
           key={active ?? "all"}
@@ -155,14 +147,6 @@ function AlbumGrid({
       renderItem={({ item }) => (
         <AlbumTile petId={petId} item={item} size={size} onPress={() => onOpen(item.id)} />
       )}
-      ListEmptyComponent={
-        <StateMessage
-          compact
-          icon={null}
-          title="이 종류의 사진이 없어요"
-          style={{ paddingTop: 80 }}
-        />
-      }
       ListFooterComponent={
         <View style={styles.footer}>{isFetchingNextPage ? <Spinner /> : null}</View>
       }
@@ -171,7 +155,7 @@ function AlbumGrid({
 }
 
 const styles = StyleSheet.create({
-  top: { gap: 12, paddingHorizontal: GUTTER, paddingTop: 8, paddingBottom: 10 },
+  top: { gap: 16, paddingHorizontal: GUTTER, paddingTop: 10 },
   chipScroll: { marginHorizontal: -GUTTER, flexGrow: 0 },
   chips: { gap: 6, paddingHorizontal: GUTTER },
   chip: {
@@ -181,8 +165,7 @@ const styles = StyleSheet.create({
     backgroundColor: semantic.card,
   },
   chipSelected: { backgroundColor: semantic.inverse },
-  center: { flex: 1, justifyContent: "center" },
-  grid: { gap: GAP, paddingHorizontal: GUTTER, paddingTop: 10, paddingBottom: 40 },
+  grid: { gap: GAP, paddingHorizontal: GUTTER, paddingTop: 11, paddingBottom: 40 },
   skeletons: { flexDirection: "row", flexWrap: "wrap" },
   footer: { alignItems: "center", paddingVertical: 20 },
 });

@@ -23,7 +23,7 @@ import {
   type NativeSyntheticEvent,
 } from "react-native";
 import { petQueries } from "@/entities/pet";
-import { recordQueries, RecordGroup, RecordRow } from "@/entities/record";
+import { recordPhotoCaption, recordQueries, RecordGroup, RecordRow } from "@/entities/record";
 import { feedResultSetOf, speciesQueries } from "@/entities/species";
 import { EditRecordSheet } from "@/features/record-editor";
 import { careItemLabel, compareCareItems, MEMO_CODE } from "@pabom/core/domain/care";
@@ -33,6 +33,7 @@ import { fromYmd, toYmd, ymdOf } from "@pabom/core/lib/date";
 import { Button } from "@/shared/ui/button";
 import { LoadError, Spinner, StateMessage } from "@/shared/ui/display";
 import { ChevronDownIcon } from "@/shared/ui/icons";
+import { PhotoViewer } from "@/shared/ui/photo-viewer";
 import { Screen } from "@/shared/ui/screen";
 import { Sheet } from "@/shared/ui/sheet";
 import { Text } from "@/shared/ui/text";
@@ -188,6 +189,7 @@ function RecordList({
   onVisibleMonth: (month: Date) => void;
 }) {
   const [editId, setEditId] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<CareRecord | null>(null);
   const [appear] = useState(() => new Animated.Value(0));
   /** 달 묶음의 세로 위치. 스크롤하면서 위 'N월 ▾'를 바꾸는 데만 쓴다 (화면 상태 아님) */
   const offsets = useRef<Record<string, { y: number; date: Date }>>({});
@@ -288,6 +290,7 @@ function RecordList({
                       first={i === 0}
                       feedResultSet={feedResultSetOf(careStandards, record.careItem)}
                       onPress={() => setEditId(record.id)}
+                      onPhotoPress={() => setViewing(record)}
                     />
                   ))}
                 </RecordGroup>
@@ -301,6 +304,13 @@ function RecordList({
         recordId={editId}
         speciesId={speciesId}
         onOpenChange={(open) => !open && setEditId(null)}
+      />
+      <PhotoViewer
+        open={Boolean(viewing)}
+        onOpenChange={(open) => !open && setViewing(null)}
+        photos={viewing?.photos ?? []}
+        title={viewing ? recordPhotoCaption(viewing) : undefined}
+        memo={viewing?.memo}
       />
     </Animated.View>
   );

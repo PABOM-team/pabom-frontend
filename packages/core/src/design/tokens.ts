@@ -99,9 +99,11 @@ export const colors = {
   /** 소셜 로그인 버튼 */
   kakao: { background: "#fee500", foreground: "#191919" },
   white: "#ffffff",
+  /** 사진 크게 보기 바탕 (Figma 사진첩 ③-3) */
+  black: "#000000",
 } as const;
 
-export type ColorScale = keyof Omit<typeof colors, "kakao" | "white">;
+export type ColorScale = keyof Omit<typeof colors, "kakao" | "white" | "black">;
 
 /** 글자 크기(px)·행간(배수)·자간(em). title은 항상 bold(700), body는 굵기를 따로 고른다 */
 export const typography = {

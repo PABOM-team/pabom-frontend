@@ -16,7 +16,7 @@ import { petQueries } from "@/entities/pet";
 import { getHttpStatus } from "@pabom/core/api/errors";
 import type { AlbumItem } from "@pabom/core/domain/album";
 import { cn } from "@/shared/lib/utils";
-import { LoadError, Skeleton, Spinner, StateMessage } from "@/shared/ui/display";
+import { LoadError, Skeleton, Spinner } from "@/shared/ui/display";
 import { PhotoViewer } from "@/shared/ui/photo-viewer";
 import { Screen } from "@/shared/ui/screen";
 import { TopBar } from "@/shared/ui/top-bar";
@@ -59,7 +59,7 @@ export function AlbumFeedScreen() {
     placed.current = true;
     const index = Math.max(startIndex, 0);
     const card = items[index] ? cards.current.get(items[index].id) : undefined;
-    if (card) scroller.current.scrollTop = card.offsetTop - 8;
+    if (card) scroller.current.scrollTop = card.offsetTop - 6;
     setCurrent(index);
   }, [query.isSuccess, searching, startIndex, items]);
 
@@ -102,19 +102,17 @@ export function AlbumFeedScreen() {
         }
       />
       {query.isPending || searching ? (
-        <div className="flex flex-col gap-3 px-4 pt-2">
+        <div className="flex flex-col gap-3 px-4 pt-1.5">
           <Skeleton className="aspect-square rounded-2xl" />
           <Skeleton className="h-16 rounded-2xl" />
         </div>
       ) : query.isError ? (
         <LoadError screen="pet_album_feed" error={query.error} onRetry={() => query.refetch()} />
-      ) : items.length === 0 ? (
-        <StateMessage icon={null} title="사진이 없어요" className="flex-1 justify-center" />
-      ) : (
+      ) : items.length === 0 ? null : (
         <main
           ref={scroller}
           onScroll={onScroll}
-          className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-10"
+          className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-1.5 pb-10"
         >
           <ul className="flex flex-col gap-3">
             {items.map((item) => (
@@ -143,14 +141,8 @@ export function AlbumFeedScreen() {
         onOpenChange={(open) => !open && setViewing(null)}
         photos={viewing?.item.photos ?? []}
         initialIndex={viewing?.index ?? 0}
-        caption={
-          viewing ? (
-            <>
-              <p className="font-bold">{albumCaptionLine(petName, viewing.item)}</p>
-              {viewing.item.memo ? <p>{viewing.item.memo}</p> : null}
-            </>
-          ) : null
-        }
+        title={viewing ? albumCaptionLine(petName, viewing.item) : undefined}
+        memo={viewing?.item.memo}
       />
     </Screen>
   );
@@ -196,7 +188,7 @@ function AlbumCard({
         </div>
         {many ? (
           <>
-            <span className="pointer-events-none absolute top-4 right-4 flex h-6 items-center rounded-full bg-black/50 px-3 text-body-md font-medium text-white tabular-nums">
+            <span className="pointer-events-none absolute top-4 right-4 flex h-6 items-center rounded-full bg-black/50 px-3.5 text-body-md font-medium text-white tabular-nums">
               {index + 1} / {item.photos.length}
             </span>
             <span

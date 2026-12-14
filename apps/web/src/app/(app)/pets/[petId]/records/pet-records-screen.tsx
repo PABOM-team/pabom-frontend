@@ -15,7 +15,7 @@ import { ko } from "date-fns/locale";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState, type UIEvent } from "react";
 import { petQueries } from "@/entities/pet";
-import { recordQueries, RecordGroup, RecordRow } from "@/entities/record";
+import { recordPhotoCaption, recordQueries, RecordGroup, RecordRow } from "@/entities/record";
 import { feedResultSetOf, speciesQueries } from "@/entities/species";
 import { EditRecordSheet } from "@/features/record-editor";
 import { careItemLabel, compareCareItems, MEMO_CODE } from "@pabom/core/domain/care";
@@ -25,6 +25,7 @@ import { fromYmd, toYmd, ymdOf } from "@pabom/core/lib/date";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { LoadError, Spinner, StateMessage } from "@/shared/ui/display";
+import { PhotoViewer } from "@/shared/ui/photo-viewer";
 import { ChevronDownIcon } from "@/shared/ui/icons";
 import { Screen } from "@/shared/ui/screen";
 import { Sheet } from "@/shared/ui/sheet";
@@ -172,6 +173,7 @@ function RecordList({
   onVisibleMonth: (month: Date) => void;
 }) {
   const [editId, setEditId] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<CareRecord | null>(null);
   const sentinel = useRef<HTMLDivElement>(null);
   /** 달 묶음 자리. 스크롤하면서 위 'N월 ▾'를 바꾸는 데만 쓴다 (화면 상태 아님) */
   const monthEls = useRef(new Map<string, { el: HTMLElement; date: Date }>());
@@ -259,6 +261,7 @@ function RecordList({
                     first={i === 0}
                     feedResultSet={feedResultSetOf(careStandards, record.careItem)}
                     onClick={() => setEditId(record.id)}
+                    onPhotoClick={() => setViewing(record)}
                   />
                 ))}
               </RecordGroup>
@@ -273,6 +276,13 @@ function RecordList({
         recordId={editId}
         speciesId={speciesId}
         onOpenChange={(open) => !open && setEditId(null)}
+      />
+      <PhotoViewer
+        open={Boolean(viewing)}
+        onOpenChange={(open) => !open && setViewing(null)}
+        photos={viewing?.photos ?? []}
+        title={viewing ? recordPhotoCaption(viewing) : undefined}
+        memo={viewing?.memo}
       />
     </main>
   );

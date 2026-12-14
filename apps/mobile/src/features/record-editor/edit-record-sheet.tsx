@@ -3,7 +3,7 @@ import { format, parseISO } from "date-fns";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { petQueries } from "@/entities/pet";
-import { recordQueries } from "@/entities/record";
+import { recordPhotoCaption, recordQueries } from "@/entities/record";
 import { useDefaultFoodNameResolver, useFeedResultSet } from "@/entities/species";
 import { track } from "@pabom/core/analytics/analytics";
 import { careItemValue, failReason } from "@pabom/core/analytics/values";
@@ -23,7 +23,7 @@ import { PhotoInput } from "@/shared/ui/photo-input";
 import { PhotoViewer } from "@/shared/ui/photo-viewer";
 import { Sheet } from "@/shared/ui/sheet";
 import { Text } from "@/shared/ui/text";
-import { colors, semantic } from "@/shared/ui/theme";
+import { semantic } from "@/shared/ui/theme";
 import { toast } from "@/shared/ui/toast";
 import {
   AddExtraLink,
@@ -189,9 +189,6 @@ export function EditRecordSheet({
         : kind === "memo"
           ? `${record.petName}에게 무슨 일이 있었나요?`
           : `${record.petName} · ${record.careItemName} · ${formatDayLabel(ymdOf(record.occurredAt))}`;
-  const viewerCaption = record
-    ? `${record.petName} · ${record.careItemName} · ${formatDayLabel(ymdOf(record.occurredAt))}`
-    : "";
 
   return (
     <>
@@ -320,20 +317,8 @@ export function EditRecordSheet({
         onOpenChange={(o) => !o && setViewer(null)}
         photos={draft?.photos ?? []}
         initialIndex={viewer ?? 0}
-        caption={
-          record ? (
-            <>
-              <Text variant="body-lg" weight="bold" color={colors.white}>
-                {viewerCaption}
-              </Text>
-              {record.memo ? (
-                <Text variant="body-lg" color={colors.white}>
-                  {record.memo}
-                </Text>
-              ) : null}
-            </>
-          ) : null
-        }
+        title={record ? recordPhotoCaption(record) : undefined}
+        memo={record?.memo}
       />
     </>
   );

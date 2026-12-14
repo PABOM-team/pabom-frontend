@@ -23,6 +23,7 @@ import { petsApi } from "@pabom/core/api/endpoints";
 import { getErrorMessage, getHttpStatus } from "@pabom/core/api/errors";
 import { invalidateCareData } from "@pabom/core/api/query-keys";
 import { isWeightItem } from "@pabom/core/domain/care";
+import { careEnvironment, careEnvironmentCells } from "@pabom/core/domain/care-environment";
 import { lifeStageIdOf, SPECIES_LABEL } from "@pabom/core/domain/pet";
 import { isKnownStage, lifeStageFromWeight } from "@pabom/core/domain/species";
 import type { Task } from "@pabom/core/domain/today";
@@ -115,6 +116,9 @@ export function PetDetailScreen() {
   const spec = species.get(pet.speciesId);
   const stageUnknown = !isKnownStage(pet.lifeStageCode);
   const stage = stageName(spec, pet.lifeStageCode);
+  // 단계를 모르면 성체 기준으로 안내한다 (가이드라인 v1.2)
+  const basisStage = stageUnknown ? stageName(spec, "adult") : stage;
+  const environment = careEnvironmentCells(careEnvironment(pet.speciesId));
   const lastWeight = recentRecords?.find((r) => isWeightItem(r.careItem) && r.weightG)?.weightG;
   const suggested = stageUnknown && spec ? lifeStageFromWeight(spec, lastWeight) : null;
   const since = pet.acquiredOn ?? pet.createdAt.slice(0, 10);
@@ -208,6 +212,17 @@ export function PetDetailScreen() {
           </InfoBox>
         ) : null}
 
+        {environment.length ? (
+          <>
+            <SectionTitle>{`적정 환경 · ${basisStage} 기준`}</SectionTitle>
+            <View style={styles.summary}>
+              {environment.map((cell) => (
+                <SummaryCell key={cell.key} label={cell.label} value={cell.value} />
+              ))}
+            </View>
+          </>
+        ) : null}
+
         <AlbumPreview petId={pet.id} />
 
         {todos.length ? (
@@ -239,7 +254,7 @@ export function PetDetailScreen() {
           <LinkRow
             first={false}
             title={`${SPECIES_LABEL[pet.speciesId]} 가이드라인`}
-            subline={`${stageUnknown ? "어린 개체" : stage} 기준 · 주기와 근거`}
+            subline={`${basisStage} 기준 · 급여 · 분무 주기와 근거`}
             href={{
               pathname: "/settings/guidelines/[speciesId]",
               params: { speciesId: pet.speciesId, petId: pet.id },
@@ -414,8 +429,16 @@ function SectionTitle({ children }: { children: string }) {
   );
 }
 
-/** 요약 칸 (어린 개체 / 생애 단계). 모르는 값은 회색 */
-function SummaryCell({ label, value, muted }: { label: string; value: string; muted: boolean }) {
+/** 요약 칸 (생애 단계 · 부화일 · 체중, 적정 환경 핫존 · 쿨존 · 습도). 모르는 값은 회색 */
+function SummaryCell({
+  label,
+  value,
+  muted = false,
+}: {
+  label: string;
+  value: string;
+  muted?: boolean;
+}) {
   return (
     <View style={styles.cell}>
       <Text
@@ -455,8 +478,10 @@ function LinkRow({
     >
       {first ? null : <View style={styles.linkDivider} />}
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text variant="body-lg">{title}</Text>
-        <Text variant="body-md" weight="medium" color={semantic.mutedForeground} numberOfLines={1}>
+        <Text variant="body-xl" weight="semibold">
+          {title}
+        </Text>
+        <Text variant="body-md" color={semantic.subtleForeground} numberOfLines={1}>
           {subline}
         </Text>
       </View>
@@ -570,7 +595,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 0,
     left: 16,
-    right: 0,
+    right: 16,
     height: 1,
     backgroundColor: semantic.border,
   },

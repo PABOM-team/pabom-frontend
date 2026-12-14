@@ -25,6 +25,7 @@ import { petsApi } from "@pabom/core/api/endpoints";
 import { getErrorMessage, getHttpStatus } from "@pabom/core/api/errors";
 import { invalidateCareData } from "@pabom/core/api/query-keys";
 import { isWeightItem } from "@pabom/core/domain/care";
+import { careEnvironment, careEnvironmentCells } from "@pabom/core/domain/care-environment";
 import { lifeStageIdOf, SPECIES_LABEL } from "@pabom/core/domain/pet";
 import { isKnownStage, lifeStageFromWeight } from "@pabom/core/domain/species";
 import type { Task } from "@pabom/core/domain/today";
@@ -109,6 +110,9 @@ export function PetDetailScreen() {
   const spec = species.get(pet.speciesId);
   const stageUnknown = !isKnownStage(pet.lifeStageCode);
   const stage = stageName(spec, pet.lifeStageCode);
+  // 단계를 모르면 성체 기준으로 안내한다 (가이드라인 v1.2)
+  const basisStage = stageUnknown ? stageName(spec, "adult") : stage;
+  const environment = careEnvironmentCells(careEnvironment(pet.speciesId));
   const lastWeight = recentRecords?.find((r) => isWeightItem(r.careItem) && r.weightG)?.weightG;
   const suggested = stageUnknown && spec ? lifeStageFromWeight(spec, lastWeight) : null;
   const since = pet.acquiredOn ?? pet.createdAt.slice(0, 10);
@@ -200,6 +204,17 @@ export function PetDetailScreen() {
           </InfoBox>
         ) : null}
 
+        {environment.length ? (
+          <>
+            <SectionTitle>{`적정 환경 · ${basisStage} 기준`}</SectionTitle>
+            <div className="flex rounded-xl bg-card py-4">
+              {environment.map((cell) => (
+                <SummaryCell key={cell.key} label={cell.label} value={cell.value} />
+              ))}
+            </div>
+          </>
+        ) : null}
+
         <AlbumPreview petId={pet.id} />
 
         {todos.length ? (
@@ -231,7 +246,7 @@ export function PetDetailScreen() {
           <LinkRow
             first={false}
             title={`${SPECIES_LABEL[pet.speciesId]} 가이드라인`}
-            subline={`${stageUnknown ? "어린 개체" : stage} 기준 · 주기와 근거`}
+            subline={`${basisStage} 기준 · 급여 · 분무 주기와 근거`}
             href={`/settings/guidelines/${pet.speciesId}?petId=${pet.id}`}
           />
         </RecordGroup>
@@ -374,8 +389,16 @@ function AlbumPreview({ petId }: { petId: string }) {
   );
 }
 
-/** 요약 칸 (생애 단계 · 부화일 · 체중). 모르는 값은 회색 */
-function SummaryCell({ label, value, muted }: { label: string; value: string; muted: boolean }) {
+/** 요약 칸 (생애 단계 · 부화일 · 체중, 적정 환경 핫존 · 쿨존 · 습도). 모르는 값은 회색 */
+function SummaryCell({
+  label,
+  value,
+  muted = false,
+}: {
+  label: string;
+  value: string;
+  muted?: boolean;
+}) {
   return (
     <div className="flex min-w-0 flex-1 flex-col items-center gap-0.5 text-center">
       <span
@@ -408,10 +431,10 @@ function LinkRow({
       href={href}
       className="relative flex min-h-13.5 items-center gap-3 px-4 py-3.5 transition-colors hover:bg-muted active:bg-muted"
     >
-      {first ? null : <span aria-hidden className="absolute top-0 right-0 left-4 h-px bg-border" />}
+      {first ? null : <span aria-hidden className="absolute inset-x-4 top-0 h-px bg-border" />}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-body-lg text-foreground">{title}</span>
-        <span className="truncate text-body-md font-medium text-muted-foreground">{subline}</span>
+        <span className="text-body-xl font-semibold text-foreground">{title}</span>
+        <span className="truncate text-body-md text-subtle-foreground">{subline}</span>
       </span>
       <ChevronRightIcon className="size-5 shrink-0 text-subtle-foreground" />
     </Link>

@@ -86,11 +86,17 @@ export function CreateHandoverFlow({ pet, routines }: { pet: Pet; routines: Rout
     return () => handoverTracker.unmount();
   }, [handoverTracker]);
 
+  // 나갈 때 사라진 뒤에야 개체 상세를 받으면 그동안 빈 화면이 보여서 미리 받아 둔다
+  const detailHref = `/pets/${pet.id}`;
+  useEffect(() => {
+    router.prefetch(detailHref);
+  }, [router, detailHref]);
+
   const goTo = (next: Step) => {
     if (next !== "photos") handoverTracker.step(next);
     setStep(next);
   };
-  const leave = () => router.replace(`/pets/${pet.id}`);
+  const leave = () => router.replace(detailHref);
   const dissolve = () => {
     if (leaving) return;
     setLeaving(true);

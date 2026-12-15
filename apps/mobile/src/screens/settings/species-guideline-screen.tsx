@@ -81,7 +81,9 @@ export function SpeciesGuidelineScreen() {
 
   const stages = species?.lifeStages ?? [];
   const petStage = stages.find((s) => s.code === pet.data?.pet.lifeStageCode)?.code;
-  const stage = pickedStage ?? petStage ?? stages[0]?.code;
+  // 단계를 모르는 개체도 체크 리스트처럼 어린 개체 탭부터
+  const stage =
+    pickedStage ?? petStage ?? (stages.find((s) => s.code === "juvenile") ?? stages[0])?.code;
   const rows = (table.data?.standards ?? []).filter((s) => s.lifeStageCode === stage);
   const basic = rows.filter((r) => r.defaultEnabled);
   const optional = rows.filter((r) => !r.defaultEnabled);

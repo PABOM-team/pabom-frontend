@@ -194,7 +194,6 @@ export function EditRecordSheet({
         />
         <PhotoInput
           value={draft.photos}
-          max={5}
           onChange={(photos) => setDraft((d) => (d ? { ...d, photos } : d))}
           onView={setViewer}
           onBusyChange={setUploading}

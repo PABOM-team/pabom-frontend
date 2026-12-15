@@ -6,10 +6,10 @@ import { PetPhoto } from "@/entities/pet";
 import { HANDOVER_PHOTO_MAX } from "@pabom/core/domain/handover";
 import {
   HANDOVER_PHOTO_COVER_ONLY,
-  HANDOVER_PHOTO_EMPTY_HINT,
   HANDOVER_PHOTO_LIMIT,
-  HANDOVER_PHOTO_PICK_HINT,
   handoverPhotoDone,
+  handoverPhotoEmptyHint,
+  handoverPhotoPickHint,
 } from "@pabom/core/entities/handover";
 import { Button } from "@/shared/ui/button";
 import { AreaError, Skeleton } from "@/shared/ui/display";
@@ -42,10 +42,11 @@ export function PhotoPickerStep({
   onDone: (photos: PickedPhoto[]) => void;
 }) {
   const [picked, setPicked] = useState(value);
+  const hasCover = Boolean(coverUrl);
   const { width } = useWindowDimensions();
   const size = (width - PAGE_PADDING * 2 - GAP * (COLUMNS - 1)) / COLUMNS;
   const query = useInfiniteQuery(albumQueries.list(petId, null));
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = query;
 
   const photos: Cell[] = query.data
     ? albumItemsOf(query.data.pages).flatMap((item) =>
@@ -71,20 +72,20 @@ export function PhotoPickerStep({
 
   const hint = (
     <Text variant="body-lg" weight="medium" color={colors.gray[700]} style={styles.hint}>
-      {empty ? HANDOVER_PHOTO_EMPTY_HINT : HANDOVER_PHOTO_PICK_HINT}
+      {empty ? handoverPhotoEmptyHint(hasCover) : handoverPhotoPickHint(hasCover)}
     </Text>
   );
 
   return (
     <>
-      {query.isError ? (
+      {query.isError && !query.data ? (
         <View style={styles.body}>
           {hint}
           <AreaError message="사진을 불러오지 못했어요" onRetry={() => query.refetch()} />
         </View>
       ) : (
         <FlatList<Cell>
-          data={[{ kind: "cover" }, ...photos]}
+          data={hasCover ? [{ kind: "cover" }, ...photos] : photos}
           keyExtractor={(cell) => (cell.kind === "cover" ? "cover" : cell.id)}
           numColumns={COLUMNS}
           style={styles.list}
@@ -93,7 +94,7 @@ export function PhotoPickerStep({
           ListHeaderComponent={hint}
           onEndReachedThreshold={1.5}
           onEndReached={() => {
-            if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
+            if (hasNextPage && !isFetchingNextPage && !isFetchNextPageError) void fetchNextPage();
           }}
           ListFooterComponent={
             query.isPending ? (
@@ -102,6 +103,8 @@ export function PhotoPickerStep({
                   <Skeleton key={i} width={size} height={size} />
                 ))}
               </View>
+            ) : isFetchNextPageError ? (
+              <AreaError message="사진을 불러오지 못했어요" onRetry={() => void fetchNextPage()} />
             ) : undefined
           }
           renderItem={({ item: cell }) => {
@@ -131,7 +134,7 @@ export function PhotoPickerStep({
       )}
       <ScreenFooter style={styles.footer}>
         <Button size="xl" disabled={query.isPending} onPress={() => onDone(empty ? [] : picked)}>
-          {empty ? HANDOVER_PHOTO_COVER_ONLY : handoverPhotoDone(picked.length)}
+          {empty && hasCover ? HANDOVER_PHOTO_COVER_ONLY : handoverPhotoDone(picked.length)}
         </Button>
       </ScreenFooter>
     </>

@@ -92,6 +92,7 @@ export function CreateHandoverFlow({ pet, routines }: { pet: Pet; routines: Rout
   };
   const leave = () => router.replace(`/pets/${pet.id}`);
   const dissolve = () => {
+    if (leaving) return;
     setLeaving(true);
     setTimeout(leave, LEAVE_MS);
   };
@@ -117,7 +118,10 @@ export function CreateHandoverFlow({ pet, routines }: { pet: Pet; routines: Rout
     },
   });
 
-  const fade = cn("transition-opacity duration-200 ease-out", leaving && "opacity-0");
+  const fade = cn(
+    "transition-opacity duration-200 ease-out",
+    leaving && "pointer-events-none opacity-0",
+  );
   if (created) {
     return (
       <CreatedView pet={pet} draft={draft} card={created} className={fade} onClose={dissolve} />
@@ -237,10 +241,10 @@ function ScopeStep({
             description={
               draft.photos.length > 0 ? (
                 <button type="button" className="text-left" onClick={onPickPhotos}>
-                  {handoverPhotoLine(draft.photos.length)}
+                  {handoverPhotoLine(draft.photos.length, Boolean(pet.photoUrl))}
                 </button>
               ) : (
-                handoverPhotoLine(0)
+                handoverPhotoLine(0, Boolean(pet.photoUrl))
               )
             }
             checked={draft.photos.length > 0}

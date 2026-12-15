@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { AlbumImage, albumHref, albumMosaic, albumQueries } from "@/entities/album";
 import { PetName, PetPhoto, petQueries, petSpeciesLine } from "@/entities/pet";
-import { CareItemIcon, RecordGroup, RecordRow } from "@/entities/record";
+import { CareItemIcon, recordPhotoCaption, RecordGroup, RecordRow } from "@/entities/record";
 import { routinesShortLine } from "@/entities/routine";
 import {
   feedResultSetOf,
@@ -26,6 +26,7 @@ import { isWeightItem } from "@pabom/core/domain/care";
 import { careEnvironment, careEnvironmentCells } from "@pabom/core/domain/care-environment";
 import { lifeStageIdOf, SPECIES_LABEL } from "@pabom/core/domain/pet";
 import { isKnownStage, lifeStageFromWeight } from "@pabom/core/domain/species";
+import type { CareRecord } from "@pabom/core/domain/record";
 import type { Task } from "@pabom/core/domain/today";
 import { differenceInCalendarDays, todayYmd } from "@pabom/core/lib/date";
 import { trackSaveFail } from "@/shared/lib/track-save-fail";
@@ -39,6 +40,7 @@ import { toast } from "@/shared/ui/toast";
 import { IconButton, TopBar } from "@/shared/ui/top-bar";
 import { PetNotFound } from "./pet-not-found";
 import { ZoomLink, ZoomPressable, ZoomTarget } from "@/shared/ui/zoom-link";
+import { PhotoViewer } from "@/shared/ui/photo-viewer";
 
 /** Figma 본문 좌우 여백 */
 const GUTTER = 16;
@@ -58,6 +60,7 @@ export function PetDetailScreen() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [editRecordId, setEditRecordId] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<CareRecord | null>(null);
   const queryClient = useQueryClient();
   const actions = useTaskActions({
     source: "pet_detail",
@@ -116,8 +119,8 @@ export function PetDetailScreen() {
   const spec = species.get(pet.speciesId);
   const stageUnknown = !isKnownStage(pet.lifeStageCode);
   const stage = stageName(spec, pet.lifeStageCode);
-  // 단계를 모르면 성체 기준으로 안내한다 (가이드라인 v1.2)
-  const basisStage = stageUnknown ? stageName(spec, "adult") : stage;
+  // 단계를 모르면 체크 리스트처럼 어린 개체 기준 (백엔드 UNKNOWN → JUVENILE fallback)
+  const basisStage = stageUnknown ? stageName(spec, "juvenile") : stage;
   const environment = careEnvironmentCells(careEnvironment(pet.speciesId));
   const lastWeight = recentRecords?.find((r) => isWeightItem(r.careItem) && r.weightG)?.weightG;
   const suggested = stageUnknown && spec ? lifeStageFromWeight(spec, lastWeight) : null;
@@ -289,6 +292,7 @@ export function PetDetailScreen() {
                 date={format(parseISO(record.occurredAt), "M월 d일")}
                 feedResultSet={feedResultSetOf(careStandards, record.careItem)}
                 onPress={() => setEditRecordId(record.id)}
+                onPhotoPress={() => setViewing(record)}
               />
             ))}
           </RecordGroup>
@@ -316,6 +320,13 @@ export function PetDetailScreen() {
         recordId={editRecordId}
         speciesId={pet.speciesId}
         onOpenChange={(open) => !open && setEditRecordId(null)}
+      />
+      <PhotoViewer
+        open={Boolean(viewing)}
+        onOpenChange={(open) => !open && setViewing(null)}
+        photos={viewing?.photos ?? []}
+        title={viewing ? recordPhotoCaption(viewing) : undefined}
+        memo={viewing?.memo}
       />
     </Screen>
   );

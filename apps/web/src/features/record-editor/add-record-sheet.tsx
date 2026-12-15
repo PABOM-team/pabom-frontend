@@ -335,7 +335,6 @@ export function AddRecordSheet({
         <PhotoInput
           value={photos}
           onChange={setPhotos}
-          max={5}
           onView={setViewer}
           onBusyChange={setUploading}
         />

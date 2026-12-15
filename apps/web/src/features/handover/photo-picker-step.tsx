@@ -7,10 +7,10 @@ import { PetPhoto } from "@/entities/pet";
 import { HANDOVER_PHOTO_MAX } from "@pabom/core/domain/handover";
 import {
   HANDOVER_PHOTO_COVER_ONLY,
-  HANDOVER_PHOTO_EMPTY_HINT,
   HANDOVER_PHOTO_LIMIT,
-  HANDOVER_PHOTO_PICK_HINT,
   handoverPhotoDone,
+  handoverPhotoEmptyHint,
+  handoverPhotoPickHint,
 } from "@pabom/core/entities/handover";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
@@ -38,16 +38,17 @@ export function PhotoPickerStep({
   onDone: (photos: PickedPhoto[]) => void;
 }) {
   const [picked, setPicked] = useState(value);
+  const hasCover = Boolean(coverUrl);
   const query = useInfiniteQuery(albumQueries.list(petId, null));
   const scroller = useRef<HTMLElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = query;
   const loaded = query.isSuccess;
 
-  // 끝이 보이면 다음 쪽을 불러온다
+  // 끝이 보이면 다음 쪽을 불러온다. 실패하면 '다시 시도'를 누를 때까지 멈춘다
   useEffect(() => {
     const el = sentinel.current;
-    if (!el || !hasNextPage) return;
+    if (!el || !hasNextPage || isFetchNextPageError) return;
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry?.isIntersecting && !isFetchingNextPage) void fetchNextPage();
@@ -56,7 +57,7 @@ export function PhotoPickerStep({
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage, loaded]);
+  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage, loaded]);
 
   const photos = query.data
     ? albumItemsOf(query.data.pages).flatMap((item) =>
@@ -79,16 +80,18 @@ export function PhotoPickerStep({
     <>
       <ScreenBody ref={scroller} flush gap={24} className="px-4 pt-4">
         <p className="text-body-lg font-medium text-gray-700">
-          {empty ? HANDOVER_PHOTO_EMPTY_HINT : HANDOVER_PHOTO_PICK_HINT}
+          {empty ? handoverPhotoEmptyHint(hasCover) : handoverPhotoPickHint(hasCover)}
         </p>
-        {query.isError ? (
+        {query.isError && !query.data ? (
           <AreaError message="사진을 불러오지 못했어요" onRetry={() => query.refetch()} />
         ) : (
           <div className="grid grid-cols-3 gap-1">
-            <div className={TILE}>
-              <PetPhoto src={coverUrl} className="absolute inset-0 size-full rounded-md" />
-              <Selected label="대표" />
-            </div>
+            {hasCover ? (
+              <div className={TILE}>
+                <PetPhoto src={coverUrl} className="absolute inset-0 size-full rounded-md" />
+                <Selected label="대표" />
+              </div>
+            ) : null}
             {query.isPending
               ? Array.from({ length: 5 }, (_, i) => (
                   <Skeleton key={i} className="aspect-square h-auto rounded-md" />
@@ -119,11 +122,14 @@ export function PhotoPickerStep({
                 })}
           </div>
         )}
+        {isFetchNextPageError ? (
+          <AreaError message="사진을 불러오지 못했어요" onRetry={() => void fetchNextPage()} />
+        ) : null}
         <div ref={sentinel} aria-hidden className="h-px" />
       </ScreenBody>
       <ScreenFooter className="px-4">
         <Button size="xl" disabled={query.isPending} onClick={() => onDone(empty ? [] : picked)}>
-          {empty ? HANDOVER_PHOTO_COVER_ONLY : handoverPhotoDone(picked.length)}
+          {empty && hasCover ? HANDOVER_PHOTO_COVER_ONLY : handoverPhotoDone(picked.length)}
         </Button>
       </ScreenFooter>
     </>

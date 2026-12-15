@@ -256,11 +256,11 @@ function ScopeStep({
               draft.photos.length > 0 ? (
                 <Pressable accessibilityRole="button" hitSlop={8} onPress={onPickPhotos}>
                   <Text variant="body-md" color={semantic.mutedForeground}>
-                    {handoverPhotoLine(draft.photos.length)}
+                    {handoverPhotoLine(draft.photos.length, Boolean(pet.photoUrl))}
                   </Text>
                 </Pressable>
               ) : (
-                handoverPhotoLine(0)
+                handoverPhotoLine(0, Boolean(pet.photoUrl))
               )
             }
             checked={draft.photos.length > 0}

@@ -86,17 +86,16 @@ export function CreateHandoverFlow({ pet, routines }: { pet: Pet; routines: Rout
     return () => handoverTracker.unmount();
   }, [handoverTracker]);
 
-  // 나갈 때 사라진 뒤에야 개체 상세를 받으면 그동안 빈 화면이 보여서 미리 받아 둔다
-  const detailHref = `/pets/${pet.id}`;
-  useEffect(() => {
-    router.prefetch(detailHref);
-  }, [router, detailHref]);
-
   const goTo = (next: Step) => {
     if (next !== "photos") handoverTracker.step(next);
     setStep(next);
   };
-  const leave = () => router.replace(detailHref);
+  // 들어온 화면으로 뒤로 간다 (앱과 같다). 개체 상세는 동적 라우트라 replace 하면 서버 응답을 기다리는 동안
+  // 사라진 화면이 빈 채로 남는데, 뒤로 가기는 라우터 캐시에서 바로 돌아온다. 바로 들어왔으면 개체 상세로
+  const leave = () => {
+    if (window.history.length > 1) router.back();
+    else router.replace(`/pets/${pet.id}`);
+  };
   const dissolve = () => {
     if (leaving) return;
     setLeaving(true);

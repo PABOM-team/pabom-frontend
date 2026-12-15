@@ -116,8 +116,9 @@ export function handoverRoutinesLine(routines: readonly RoutineLike[]) {
   return more > 0 ? `${shown} 외 ${more}개` : shown;
 }
 
+/** 기록 범위 칩 글자. 0은 '넘기지 않음' */
 export const recordDaysLabel = (days: number) =>
-  days % 7 === 0 ? `최근 ${days / 7}주` : `최근 ${days}일`;
+  days === 0 ? "넘기지 않음" : days % 7 === 0 ? `최근 ${days / 7}주` : `최근 ${days}일`;
 
 type Scope = HandoverCard["scope"];
 
@@ -127,7 +128,7 @@ export const handoverScopeLine = (scope: Scope) =>
     "기본 정보",
     "분양일",
     scope.routines && "체크 리스트",
-    `${recordDaysLabel(scope.recordDays)} 기록`,
+    scope.recordDays > 0 && `${recordDaysLabel(scope.recordDays)} 기록`,
     scope.photoCount > 0 && `사진 ${scope.photoCount}장`,
     scope.nickname && "내 닉네임",
   ]

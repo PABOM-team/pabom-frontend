@@ -20,8 +20,12 @@ export const HANDOVER_STATUSES = ["ACTIVE", "ACCEPTED", "EXPIRED", "REVOKED"] as
 const statusSchema = z.enum(HANDOVER_STATUSES);
 export type HandoverStatus = z.infer<typeof statusSchema>;
 
-/** 넘길 최근 기록 범위(일). 백엔드는 14·28일만 받고, 기록을 빼고는 카드를 만들 수 없다 */
-export const HANDOVER_RECORD_DAYS = [14, 28] as const;
+/**
+ * 넘길 최근 기록 범위(일). 0은 '넘기지 않음' (Figma T01 1/2 칩 · 기본값).
+ * 0은 기록이 없어도 카드를 만들 수 있게 백엔드 #107 에 요청해 둔 값이다
+ */
+export const HANDOVER_RECORD_DAYS_NONE = 0;
+export const HANDOVER_RECORD_DAYS = [HANDOVER_RECORD_DAYS_NONE, 14, 28] as const;
 export type HandoverRecordDays = (typeof HANDOVER_RECORD_DAYS)[number];
 export const HANDOVER_RECORD_DAYS_MAX = 28;
 /** 대표 사진 말고 사진첩에서 더 고를 수 있는 사진 수 */

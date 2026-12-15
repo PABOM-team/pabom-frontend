@@ -12,6 +12,7 @@ import { queryKeys } from "@pabom/core/api/query-keys";
 import {
   createRequestIds,
   HANDOVER_RECORD_DAYS,
+  HANDOVER_RECORD_DAYS_NONE,
   HANDOVER_VALID_DAYS,
   toHandoverCreate,
   type HandoverCreated,
@@ -78,7 +79,7 @@ export function CreateHandoverFlow({ pet, routines }: { pet: Pet; routines: Rout
   const [draft, setDraft] = useState<Draft>(() => ({
     handoverDate: today,
     routines: routines.length > 0,
-    recordDays: 14,
+    recordDays: HANDOVER_RECORD_DAYS_NONE,
     photos: [],
     nickname: false,
   }));
@@ -219,6 +220,8 @@ function ScopeStep({
 }) {
   const times = useQuery(handoverQueries.recordTimes(pet.id, today));
   const count = times.data ? countRecordsWithin(times.data, draft.recordDays, today) : null;
+  // '넘기지 않음'이면 기록이 없어도 만들 수 있다. 기간을 골랐는데 그 안에 기록이 없으면 막는다
+  const sharesRecords = draft.recordDays !== HANDOVER_RECORD_DAYS_NONE;
 
   return (
     <>
@@ -283,11 +286,15 @@ function ScopeStep({
             label: recordDaysLabel(days),
           }))}
           value={draft.recordDays}
-          onChange={(recordDays) => recordDays && onChange({ recordDays })}
+          onChange={(recordDays) => recordDays !== null && onChange({ recordDays })}
         />
       </ScreenBody>
       <ScreenFooter style={styles.footer}>
-        <Button size="xl" disabled={count === 0 || times.isPending} onPress={onNext}>
+        <Button
+          size="xl"
+          disabled={sharesRecords && (count === 0 || times.isPending)}
+          onPress={onNext}
+        >
           다음
         </Button>
       </ScreenFooter>
@@ -349,10 +356,12 @@ function PreviewStep({
       value: draft.routines ? handoverRoutinesLine(routines) : "넘기지 않아요",
       muted: !draft.routines,
     },
-    {
-      label: "최근 기록",
-      value: `${recordDaysLabel(draft.recordDays)}${count === null ? "" : ` · ${count}개`}`,
-    },
+    draft.recordDays === HANDOVER_RECORD_DAYS_NONE
+      ? { label: "최근 기록", value: "넘기지 않아요", muted: true }
+      : {
+          label: "최근 기록",
+          value: `${recordDaysLabel(draft.recordDays)}${count === null ? "" : ` · ${count}개`}`,
+        },
     {
       label: "사진",
       value: draft.photos.length > 0 ? `${draft.photos.length}장` : "넘기지 않아요",

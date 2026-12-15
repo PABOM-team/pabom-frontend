@@ -83,7 +83,9 @@ export async function drawCardImage(card: HandoverActivePreview) {
     ["분양일", formatMonthDayKo(card.handoverDate)],
   ];
   if (card.routines) rows.push(["체크 리스트", handoverRoutinesLine(card.routines)]);
-  rows.push(["최근 기록", `${recordDaysLabel(card.recordDays)} · ${card.records.length}개`]);
+  if (card.recordDays > 0) {
+    rows.push(["최근 기록", `${recordDaysLabel(card.recordDays)} · ${card.records.length}개`]);
+  }
 
   const top = photoHeight + 28;
   const rowTop = top + 76;

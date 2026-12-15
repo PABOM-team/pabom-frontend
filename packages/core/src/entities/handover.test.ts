@@ -9,6 +9,7 @@ import {
   handoverRecordTitle,
   handoverRoutinesLine,
   handoverScopeLine,
+  recordDaysLabel,
   summarizeHandoverRecords,
 } from "./handover";
 
@@ -56,6 +57,13 @@ it("체크 리스트와 넘긴 범위를 한 줄로 적는다", () => {
   expect(
     handoverScopeLine({ routines: true, recordDays: 14, photoCount: 3, nickname: false }),
   ).toBe("기본 정보 · 분양일 · 체크 리스트 · 최근 2주 기록 · 사진 3장");
+});
+
+it("최근 기록을 넘기지 않으면 칩은 '넘기지 않음', 넘긴 범위 줄에서는 뺀다", () => {
+  expect([0, 14, 28].map(recordDaysLabel)).toEqual(["넘기지 않음", "최근 2주", "최근 4주"]);
+  expect(handoverScopeLine({ routines: false, recordDays: 0, photoCount: 0, nickname: true })).toBe(
+    "기본 정보 · 분양일 · 내 닉네임",
+  );
 });
 
 it("체크 리스트를 넘기지 않은 카드는 개체만 말한다", () => {

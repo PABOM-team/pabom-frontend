@@ -213,7 +213,12 @@ function ScopeStep({
         />
         <Group className="mt-2">
           <GroupRow>
-            <RowText title="항상 넘어가요" description={HANDOVER_ALWAYS_LINE} />
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="text-body-md font-medium text-subtle-foreground">항상 넘어가요</span>
+              <span className="text-body-lg font-semibold text-gray-700">
+                {HANDOVER_ALWAYS_LINE}
+              </span>
+            </span>
           </GroupRow>
         </Group>
 

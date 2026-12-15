@@ -229,7 +229,14 @@ function ScopeStep({
         />
         <Group style={{ marginTop: 8 }}>
           <GroupRow>
-            <RowText title="항상 넘어가요" description={HANDOVER_ALWAYS_LINE} />
+            <View style={styles.always}>
+              <Text variant="body-md" weight="medium" color={semantic.subtleForeground}>
+                항상 넘어가요
+              </Text>
+              <Text variant="body-lg" weight="semibold" color={colors.gray[700]}>
+                {HANDOVER_ALWAYS_LINE}
+              </Text>
+            </View>
           </GroupRow>
         </Group>
 
@@ -508,6 +515,7 @@ function CreatedView({
 const styles = StyleSheet.create({
   progress: { paddingHorizontal: PAGE_PADDING, paddingTop: 4, paddingBottom: 8 },
   body: { paddingHorizontal: PAGE_PADDING, paddingTop: 12 },
+  always: { flex: 1, gap: 4 },
   footer: { paddingHorizontal: PAGE_PADDING },
   grow: { flex: 1, minWidth: 0 },
   card: { overflow: "hidden", borderRadius: radius["2xl"], backgroundColor: semantic.card },

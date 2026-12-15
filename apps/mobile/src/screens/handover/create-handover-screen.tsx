@@ -18,7 +18,9 @@ export function CreateHandoverScreen() {
 
   if (getHttpStatus(pet.error) === 404) return <PetNotFound />;
   if (pet.data && routines.data) {
-    return <CreateHandoverFlow pet={pet.data.pet} routines={routines.data} />;
+    return (
+      <CreateHandoverFlow pet={pet.data.pet} routines={routines.data.filter((r) => r.enabled)} />
+    );
   }
   const failed = pet.isError ? pet : routines.isError ? routines : null;
   if (!failed) return <FullScreenLoading />;

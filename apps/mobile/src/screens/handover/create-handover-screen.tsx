@@ -1,40 +1,41 @@
 import { useQuery } from "@tanstack/react-query";
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { petQueries } from "@/entities/pet";
+import { routineQueries } from "@/entities/routine";
 import { FullScreenLoading } from "@/features/auth";
 import { CreateHandoverFlow } from "@/features/handover";
+import { PetNotFound } from "@/screens/pets/pet-not-found";
 import { getHttpStatus } from "@pabom/core/api/errors";
-import { LoadError, StateMessage } from "@/shared/ui/display";
-import { Screen, ScreenCenter } from "@/shared/ui/screen";
+import { LoadError } from "@/shared/ui/display";
+import { Screen } from "@/shared/ui/screen";
 import { TopBar } from "@/shared/ui/top-bar";
 
+/** SCR-T01 인계 카드 만들기 */
 export function CreateHandoverScreen() {
   const { petId } = useLocalSearchParams<{ petId: string }>();
-  const { data, isPending, isError, error, refetch } = useQuery(petQueries.detail(petId));
+  const pet = useQuery(petQueries.detail(petId));
+  const routines = useQuery(routineQueries.list(petId));
 
-  if (isPending) return <FullScreenLoading />;
-  // 없는 개체는 E01, 그 밖의 실패는 C1-2
-  if (isError && getHttpStatus(error) === 404) {
+  if (getHttpStatus(pet.error) === 404) return <PetNotFound />;
+  if (pet.data && routines.data) {
     return (
-      <Screen>
-        <ScreenCenter>
-          <StateMessage
-            icon={null}
-            title="페이지를 찾을 수 없어요"
-            description="주소가 바뀌었거나 삭제된 정보예요."
-            action={{ label: "홈 화면으로 가기 (오늘)", onPress: () => router.replace("/home") }}
-          />
-        </ScreenCenter>
-      </Screen>
+      <CreateHandoverFlow pet={pet.data.pet} routines={routines.data.filter((r) => r.enabled)} />
     );
   }
-  if (isError) {
-    return (
-      <Screen>
-        <TopBar title="인계 카드 만들기" fallbackHref="/pets" />
-        <LoadError style={{ flex: 1, justifyContent: "center" }} onRetry={() => refetch()} />
-      </Screen>
-    );
-  }
-  return <CreateHandoverFlow detail={data} />;
+  const failed = pet.isError ? pet : routines.isError ? routines : null;
+  if (!failed) return <FullScreenLoading />;
+  return (
+    <Screen>
+      <TopBar
+        title="인계 카드 만들기"
+        fallbackHref={{ pathname: "/pets/[petId]", params: { petId } }}
+      />
+      <LoadError
+        screen="handover_create"
+        error={failed.error}
+        style={{ flex: 1, justifyContent: "center" }}
+        onRetry={() => failed.refetch()}
+      />
+    </Screen>
+  );
 }

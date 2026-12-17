@@ -1,27 +1,35 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { FullScreenLoading, takeLoginNext } from "@/features/auth";
+import { LoginLoading, takeLoginNext } from "@/features/auth";
+import { loginAttempt } from "@pabom/core/analytics/login-attempt";
 import { authApi } from "@pabom/core/api/endpoints";
 import { getErrorMessage } from "@pabom/core/api/errors";
-import { setAccessToken, setSignupSession, setStoredAccount } from "@pabom/core/api/session";
-import { authProviderSchema, type AuthProvider } from "@pabom/core/domain/user";
+import { applyLoginResult } from "@pabom/core/api/session";
+import {
+  authProviderSchema,
+  type AuthProvider,
+  type OAuthLoginResult,
+} from "@pabom/core/domain/user";
 import { toast } from "@/shared/ui/toast";
-
-type LoginOutcome =
-  | { kind: "signup"; token: string; expiresIn: number; id: number; nickname?: string }
-  | { kind: "access"; token: string; id: number; nickname?: string };
 
 /** 인가 코드 없이 돌아온 경우 (동의 화면에서 취소 등) */
 class LoginCanceled extends Error {}
 /** 인가 코드는 있는데 state가 없는 경우. 백엔드가 CSRF 검사를 못 하니 부르지 않는다 */
 class MissingState extends Error {}
 
+const failReasonOf = (error: unknown) =>
+  error instanceof LoginCanceled
+    ? "cancelled"
+    : error instanceof MissingState
+      ? "no_state"
+      : "error";
+
 /**
  * 카카오·구글이 백엔드 Redirect URI(이 웹의 /api/v1/auth/{provider}/callback)로 돌려보내면
- * 그 경로가 code·state를 붙여 이 화면으로 보낸다(목업은 바로 이 화면으로 온다).
+ * 그 경로가 code·state를 붙여 이 화면으로 보낸다.
  * 이 화면이 백엔드 콜백 API(GET /auth/{provider}/callback?code&state)를 credentials: include로 불러
  * 새 회원이면 가입 토큰, 기존 회원이면 access 토큰과 refresh 쿠키를 받는다.
  * state 쿠키는 로그인 주소를 받을 때 백엔드 주소에 저장돼 있어서 이 요청에 같이 실린다
@@ -30,15 +38,10 @@ async function resolveLogin(
   provider: AuthProvider,
   code: string | null,
   state: string | null,
-): Promise<LoginOutcome> {
+): Promise<OAuthLoginResult> {
   if (!code) throw new LoginCanceled();
   if (!state) throw new MissingState();
-
-  const login = await authApi.callback(provider, { code, state });
-  const user = { id: login.user.id, nickname: login.user.nickname };
-  return "signupToken" in login
-    ? { kind: "signup", token: login.signupToken, expiresIn: login.expiresIn, ...user }
-    : { kind: "access", token: login.accessToken, ...user };
+  return authApi.callback(provider, { code, state });
 }
 
 /**
@@ -48,6 +51,7 @@ async function resolveLogin(
  */
 export function LoginCallback() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const params = useParams<{ provider: string }>();
   const search = useSearchParams();
   const provider = authProviderSchema.safeParse(params.provider);
@@ -59,18 +63,24 @@ export function LoginCallback() {
 
   const login = useMutation({
     mutationFn: () => resolveLogin(provider.data!, code, state),
-    onSuccess: (outcome) => {
+    onSuccess: (login) => {
       const next = takeLoginNext();
-      setStoredAccount({ id: outcome.id, nickname: outcome.nickname, provider: provider.data! });
-      if (outcome.kind === "signup") {
-        setSignupSession(outcome.token, outcome.expiresIn);
+      // 이전 계정(탈퇴·로그아웃한 계정)의 내 정보·목록이 남아 있지 않게 비운다
+      queryClient.clear();
+      // 가입 토큰이 왔거나 약관 동의 전 회원이면 약관 동의로 (탈퇴 뒤 같은 계정으로 다시 가입할 때도)
+      const destination = applyLoginResult(login, provider.data!);
+      loginAttempt.success(
+        provider.data!,
+        destination === "agreements" ? "needs_agreement" : "member",
+      );
+      if (destination === "agreements") {
         router.replace(next ? `/agreements?next=${encodeURIComponent(next)}` : "/agreements");
       } else {
-        setAccessToken(outcome.token);
         router.replace(next ?? "/home");
       }
     },
     onError: (error) => {
+      loginAttempt.fail(provider.data!, failReasonOf(error));
       if (!(error instanceof LoginCanceled)) {
         // 응답 모양이 스키마와 다르면 화면에는 일반 문구만 나오니, 원인은 콘솔에 남긴다
         console.error("[auth] 로그인 콜백 실패", error);
@@ -85,14 +95,18 @@ export function LoginCallback() {
     started.current = true;
     if (!provider.success || errorCode) {
       // 동의 화면에서 취소(access_denied)는 조용히, 백엔드 오류는 문구를 보여 주고 첫 화면으로
-      if (provider.success && errorCode !== "access_denied") toast(errorMessage ?? FAILED);
+      if (provider.success) {
+        const canceled = errorCode === "access_denied";
+        loginAttempt.fail(provider.data, canceled ? "cancelled" : "error");
+        if (!canceled) toast(errorMessage ?? FAILED);
+      }
       router.replace("/welcome");
       return;
     }
     login.mutate();
-  }, [provider.success, errorCode, errorMessage, login, router]);
+  }, [provider.success, provider.data, errorCode, errorMessage, login, router]);
 
-  return <FullScreenLoading />;
+  return <LoginLoading />;
 }
 
 const FAILED = "로그인하지 못했어요. 다시 시도해 주세요.";

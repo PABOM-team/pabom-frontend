@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { env } from "../config/env";
 import {
   backendCareStandardsSchema,
   backendFileSchema,
@@ -17,24 +16,38 @@ import {
   FILE_PURPOSE,
   type FilePurpose,
 } from "../domain/backend";
+import {
+  ALBUM_PAGE_SIZE,
+  backendAlbumPageSchema,
+  backendAlbumSummarySchema,
+  toAlbumItem,
+  toAlbumSummary,
+  type AlbumPage,
+  type AlbumQuery,
+  type AlbumSummary,
+} from "../domain/album";
 import { successEnvelope } from "../domain/envelope";
 import {
-  handoverCardSchema,
+  handoverAcceptedSchema,
+  handoverCardListSchema,
+  handoverCreatedSchema,
   handoverPreviewSchema,
-  type HandoverAcceptInput,
-  type HandoverScope,
+  type HandoverAcceptBody,
+  type HandoverCreateBody,
 } from "../domain/handover";
 import {
   petResponseSchema,
-  petSchema,
   toPet,
   type Pet,
   type PetCreateInput,
   type PetResponse,
-  type PetStatus,
-  type PetStatusChangeInput,
   type PetUpdateInput,
 } from "../domain/pet";
+import {
+  notificationSettingsSchema,
+  type NotificationSettingsInput,
+  type PushTokenInput,
+} from "../domain/notification";
 import type {
   CareRecord,
   CompleteInput,
@@ -84,7 +97,7 @@ import { api } from "./client";
  * 서버 API 목록 (IA 8_개발 참고 API-01~84). 화면은 이 함수만 부르고 경로는 여기에만 둔다.
  * 응답은 zod 스키마로 검증해서 백엔드와 모양이 어긋나면 바로 드러나게 한다.
  * 일정·오늘 할 일·기록·파일·가이드라인은 백엔드 모양(src/shared/domain/backend.ts)으로 받아
- * adapters.ts가 화면용 도메인 모델로 바꾼다. 인계 카드·개체 상태 바꾸기는 스웨거에 아직 없어 목업이다.
+ * adapters.ts가 화면용 도메인 모델로 바꾼다.
  */
 
 const noContent = () => undefined;
@@ -115,6 +128,12 @@ export const authApi = {
    */
   callback: (provider: AuthProvider, query: { code: string; state: string }) =>
     api.get(`auth/${provider}/callback`, { searchParams: query, retry: 0 }).json(oauthLoginSchema),
+  /**
+   * 앱 SDK 로그인. 카카오·구글 SDK가 기기에서 받은 토큰(카카오 access 토큰, 구글 ID 토큰)을 백엔드가 검증하고
+   * 콜백과 같은 결과를 준다. 기존 회원은 refresh 쿠키도 받는다. 토큰은 한 번 검증에 쓰므로 다시 시도하지 않는다
+   */
+  tokenLogin: (provider: AuthProvider, body: { accessToken: string } | { idToken: string }) =>
+    api.post(`auth/${provider}/token`, { json: body, retry: 0 }).json(oauthLoginSchema),
   /** API-03 refresh 쿠키를 지운다. 쿠키가 없어도 204 */
   logout: () => api.post("auth/logout").then(noContent),
 };
@@ -182,8 +201,9 @@ export const filesApi = {
   /** API-60 사진 업로드 (JPEG·PNG). purpose는 쿼리와 본문 둘 다에 싣는다 (스웨거가 둘 다 요구) */
   upload: async (file: Blob, purpose: FilePurpose): Promise<Photo> => {
     const body = new FormData();
-    body.set("file", file);
-    body.set("purpose", FILE_PURPOSE[purpose]);
+    // React Native 의 FormData 에는 set 이 없다 (append·getAll·getParts 뿐). 웹·앱 모두 되는 append 를 쓴다
+    body.append("file", file);
+    body.append("purpose", FILE_PURPOSE[purpose]);
     const saved = await api
       .post("files", { body, searchParams: { purpose: FILE_PURPOSE[purpose] }, timeout: 30_000 })
       .json(successEnvelope(backendFileSchema));
@@ -214,49 +234,28 @@ const getPet = (petId: string) =>
 /** recentRecords 가 null 이면 최근 기록만 못 불러온 것 (C1-3 영역 오류). 개체·체크 리스트는 그대로 보여 준다 */
 export type PetDetail = { pet: Pet; routines: Routine[]; recentRecords: CareRecord[] | null };
 
-/**
- * 개체(pets)는 진짜 백엔드인데 일정(routine)은 목업이거나 그 반대면, 일정 쪽이 그 개체를 몰라 404가 난다.
- * 그때는 일정을 빈 목록으로 둔다
- */
-const routinesOrEmpty = (petId: string) =>
-  env.apiMocking && env.apiLive.has("pets") !== env.apiLive.has("routine")
-    ? routinesApi.list(petId).catch(() => [])
-    : routinesApi.list(petId);
-
-/** 개체(pets)와 기록(record)이 한쪽만 진짜 백엔드여도 마찬가지라, 그때는 최근 기록을 빈 목록으로 둔다 */
-const recentRecordsOrEmpty = (petId: string): Promise<CareRecord[] | null> =>
-  env.apiMocking && env.apiLive.has("pets") !== env.apiLive.has("record")
-    ? recordsApi.list({ petId, limit: 5 }).then(
-        (r) => r.items,
-        () => [],
-      )
-    : // 최근 기록만 실패하면 개체 상세 전체를 막지 않고 그 영역만 오류로 보여 준다 (Figma C1-3)
-      recordsApi.list({ petId, limit: 5 }).then(
-        (r) => r.items,
-        () => null,
-      );
+/** 최근 기록만 실패하면 개체 상세 전체를 막지 않고 그 영역만 오류로 보여 준다 (Figma C1-3) */
+const recentRecordsOrNull = (petId: string): Promise<CareRecord[] | null> =>
+  recordsApi.list({ petId, limit: 5 }).then(
+    (r) => r.items,
+    () => null,
+  );
 
 export const petsApi = {
-  /**
-   * API-20 내 개체 목록 (최근 등록 순). 백엔드는 아직 status 조건이 없어 모두 키우는 중으로 온다.
-   * 그래서 받은 뒤 상태로 한 번 더 거른다 (목업은 status 조건을 받는다)
-   */
-  list: async (status: PetStatus = "active"): Promise<Pet[]> => {
-    const rows = await api
-      .get("pets", { searchParams: { status } })
-      .json(successEnvelope(z.array(petResponseSchema)));
-    const pets = await Promise.all(rows.map(toPetWithPhoto));
-    return pets.filter((pet) => pet.status === status);
+  /** API-20 내 개체 목록 (최근 등록 순) */
+  list: async (): Promise<Pet[]> => {
+    const rows = await api.get("pets").json(successEnvelope(z.array(petResponseSchema)));
+    return Promise.all(rows.map(toPetWithPhoto));
   },
-  /** API-21 개체 등록 (기본 관리 일정을 만드는지는 [백엔드 확인 필요]. 목업은 만든다) */
+  /** API-21 개체 등록 */
   create: (input: PetCreateInput): Promise<Pet> =>
     api.post("pets", { json: input }).json(successEnvelope(petResponseSchema)).then(toPetWithPhoto),
   /** API-22 개체 상세. 체크 리스트(API-30)·최근 기록(API-50)은 따로 불러 합친다 */
   get: async (petId: string): Promise<PetDetail> => {
     const [pet, routines, recent] = await Promise.all([
       getPet(petId),
-      routinesOrEmpty(petId),
-      recentRecordsOrEmpty(petId),
+      routinesApi.list(petId),
+      recentRecordsOrNull(petId),
     ]);
     return { pet, routines, recentRecords: recent };
   },
@@ -268,9 +267,6 @@ export const petsApi = {
       .then(toPetWithPhoto),
   /** API-24 소프트 삭제 (개체의 활성 기록도 함께). 204 */
   remove: (petId: string) => api.delete(`pets/${petId}`).then(noContent),
-  /** API-26 함께했던 개체로 바꾸기·되돌리기 (스웨거에 없어 목업) */
-  changeStatus: (petId: string, input: PetStatusChangeInput) =>
-    api.post(`pets/${petId}/status-changes`, { json: input }).json(petSchema),
 };
 
 export const routinesApi = {
@@ -355,6 +351,21 @@ export const recordsApi = {
     } while (nextCursor && items.length < limit);
     return { items, nextCursor };
   },
+  /** 기간 안 기록의 시각만 모두 받는다 (인계 카드에 담길 기록 수). 사진 주소는 부르지 않는다 */
+  times: async (query: Required<Pick<RecordQuery, "petId" | "from" | "to">>): Promise<string[]> => {
+    const times: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await api
+        .get("records", {
+          searchParams: searchParams(toRecordQuery({ ...query, cursor }, RECORD_PAGE_MAX)),
+        })
+        .json(successEnvelope(backendRecordListSchema));
+      times.push(...page.items.map((item) => item.occurredAt));
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor);
+    return times;
+  },
   /** API-51 직접 기록 (recordType=DONE, source=MANUAL) */
   create: (input: RecordCreateInput) =>
     api
@@ -389,22 +400,72 @@ export const recordsApi = {
       .then(({ record }) => toCareRecord(record)),
 };
 
+export const albumApi = {
+  /** 개체 상세 사진첩 미리보기: 최근 사진 최대 5장과 종류별 사진·칸 수. 사진이 없어도 200 */
+  summary: (petId: string): Promise<AlbumSummary> =>
+    api
+      .get(`pets/${petId}/photos/summary`)
+      .json(successEnvelope(backendAlbumSummarySchema))
+      .then(toAlbumSummary),
+  /**
+   * 사진첩 목록(커서 페이지). 사진 시각 → 항목 ID 내림차순. 종류(kind)를 바꾸면 커서를 버리고 첫 쪽부터 부른다.
+   * kind 는 관리 항목 코드 또는 HANDOVER (쉼표로 여럿도 되지만 화면은 하나만 고른다)
+   */
+  list: ({ petId, kind, cursor, size = ALBUM_PAGE_SIZE }: AlbumQuery): Promise<AlbumPage> =>
+    api
+      .get(`pets/${petId}/photos`, { searchParams: searchParams({ kind, cursor, size }) })
+      .json(successEnvelope(backendAlbumPageSchema))
+      .then((page) => ({
+        items: page.items.map(toAlbumItem),
+        nextCursor: page.nextCursor ?? null,
+      })),
+};
+
+export const handoverApi = {
+  /** API-80 인계 카드 만들기. 같은 개체의 사용 전 카드는 자동으로 취소된다. 기간 안에 기록이 없으면 400 */
+  create: (clientRequestId: string, body: HandoverCreateBody) =>
+    api
+      .post("handover-cards", { json: { clientRequestId, ...body } })
+      .json(successEnvelope(handoverCreatedSchema)),
+  /** API-81 미리보기. 로그인 없이도 부른다. 로그인했으면 등록할 수 있는지도 알려 준다 */
+  preview: (code: string) =>
+    api.get(`handover-cards/${code}`).json(successEnvelope(handoverPreviewSchema)),
+  /** API-82 카드로 개체 등록. 한 카드는 한 번만 쓸 수 있다 */
+  accept: async (code: string, clientRequestId: string, body: HandoverAcceptBody) => {
+    const { pet, routinesImported } = await api
+      .post(`handover-cards/${code}/accept`, { json: { clientRequestId, ...body } })
+      .json(successEnvelope(handoverAcceptedSchema));
+    return { pet: await toPetWithPhoto(pet), routinesImported };
+  },
+  /** API-83 보낸 인계 카드 (최근 것부터) */
+  list: () => api.get("handover-cards").json(successEnvelope(handoverCardListSchema)),
+  /** API-84 카드 취소. 사용 전 카드만 된다 (아니면 409) */
+  revoke: (code: string) => api.delete(`handover-cards/${code}`).then(noContent),
+};
+
 export const healthApi = {
   /** 서버 상태. 봉투 없이 {status}가 바로 온다. 의존성이 죽어 있으면 503 */
   get: () => api.get("health", { retry: 0 }).json(backendHealthSchema),
 };
 
-export const handoverApi = {
-  /** API-80 */
-  create: (petId: string, scope: HandoverScope) =>
-    api.post("handover-cards", { json: { petId, scope, agreed: true } }).json(handoverCardSchema),
-  /** API-81 로그인 없이 미리보기 */
-  preview: (code: string) => api.get(`handover-cards/${code}`).json(handoverPreviewSchema),
-  /** API-82 수락 → 개체 생성 */
-  accept: (code: string, input: HandoverAcceptInput) =>
-    api.post(`handover-cards/${code}/accept`, { json: input }).json(petSchema),
-  /** API-83 */
-  list: () => api.get("handover-cards").json(z.array(handoverCardSchema)),
-  /** API-84 */
-  cancel: (code: string) => api.delete(`handover-cards/${code}`).then(noContent),
+export const pushTokensApi = {
+  /**
+   * 앱 푸시 토큰 등록 (backend#60). 같은 토큰이면 소유자·마지막 확인 시각만 바뀌는 멱등 PUT 이라
+   * 앱을 켤 때마다 불러도 된다. 응답 204
+   */
+  register: (input: PushTokenInput) => api.put("push-tokens", { json: input }).then(noContent),
+  /** 로그아웃 직전에 이 기기 토큰을 지운다. 없는 토큰이어도 204 */
+  unregister: (token: string) =>
+    api.delete(`push-tokens/${encodeURIComponent(token)}`, { retry: 0 }).then(noContent),
+};
+
+export const notificationSettingsApi = {
+  /** 알림 설정 조회 (backend#61). 설정이 없으면 서버 기본값 */
+  get: () =>
+    api.get("users/me/notification-settings").json(successEnvelope(notificationSettingsSchema)),
+  /** 바꿀 값만 보내고 바뀐 전체 설정을 받는다 */
+  update: (input: NotificationSettingsInput) =>
+    api
+      .patch("users/me/notification-settings", { json: input })
+      .json(successEnvelope(notificationSettingsSchema)),
 };

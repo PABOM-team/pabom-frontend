@@ -3,8 +3,8 @@ import { todayApi } from "../api/endpoints";
 import { queryKeys } from "../api/query-keys";
 import { formatInterval, intakeLabelFor, isFeedItem } from "../domain/care";
 import type { FeedResultSet } from "../domain/species";
-import type { Task } from "../domain/today";
-import { formatMonthDay, formatTime, todayYmd } from "../lib/date";
+import type { Task, Today } from "../domain/today";
+import { formatMonthDay, formatMonthDayKo, formatTime, todayYmd } from "../lib/date";
 
 export const todayQueries = {
   byDate: (date: string, petId?: string) =>
@@ -14,11 +14,23 @@ export const todayQueries = {
     }),
 };
 
-/** 할 일 카드 제목. 급여 할 일은 가이드라인 기본 먹이 이름을 붙인다 (오늘 할 일 응답에 먹이 이름이 없어서) */
+/**
+ * 할 일이 없는 날 안내의 둘째 줄: 다음 할 일 · 12월 21일 모찌 청소.
+ * 한 개체만 보고 있으면 이름을 빼고 부른다 (petName 없이)
+ */
+export const nextTaskLine = (next: Today["next"], petName?: string | null) =>
+  next &&
+  `다음 할 일 · ${[formatMonthDayKo(next.dueOn), petName, next.careItemName].filter(Boolean).join(" ")}`;
+
+/**
+ * 할 일 카드 제목. 급여 할 일은 먹이 이름을 붙인다.
+ * 오늘 할 일 응답의 먹이 이름(완료한 급여는 기록에 적은 이름)이 먼저, 없으면 넘겨받은 기본 먹이 이름
+ */
 export function taskTitle(
-  task: Pick<Task, "title" | "recordKind">,
-  foodName: string | null = null,
+  task: Pick<Task, "title" | "recordKind"> & { foodName?: string | null },
+  fallbackFoodName: string | null = null,
 ) {
+  const foodName = task.foodName || fallbackFoodName;
   return foodName && isFeedItem(task.recordKind) && !task.title.includes(" · ")
     ? `${task.title} · ${foodName}`
     : task.title;

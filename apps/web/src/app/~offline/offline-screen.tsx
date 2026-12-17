@@ -1,5 +1,6 @@
 "use client";
 
+import { useAppProblem } from "@/shared/lib/use-app-problem";
 import { ExclamationIcon } from "@/shared/ui/icons";
 import { StateMessage } from "@/shared/ui/display";
 import { Screen } from "@/shared/ui/screen";
@@ -9,6 +10,7 @@ import { Screen } from "@/shared/ui/screen";
  * 평소 오프라인은 위쪽 배너만 붙고 화면은 그대로다
  */
 export function OfflineScreen() {
+  useAppProblem("offline");
   return (
     <Screen className="justify-center">
       <StateMessage

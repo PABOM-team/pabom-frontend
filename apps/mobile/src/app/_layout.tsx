@@ -1,21 +1,30 @@
 import { QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
+import Constants from "expo-constants";
 import { useFonts } from "expo-font";
 import { Stack, router, usePathname } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
-import { Animated, StyleSheet, View } from "react-native";
+import { Animated, Platform, StyleSheet, View } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { track } from "@pabom/core/analytics/analytics";
+import { trackScreen } from "@pabom/core/analytics/analytics";
+import { appEnvOf } from "@pabom/core/analytics/values";
 import { getQueryClient } from "@pabom/core/api/query-client";
 import { configureSessionStorage, onSessionExpired } from "@pabom/core/api/session";
+import { env } from "@pabom/core/config/env";
 import { meQueries } from "@pabom/core/entities/session";
+import { useNotificationTapRedirect } from "@/features/push";
 import PretendardBold from "../../assets/fonts/Pretendard-Bold.otf";
 import PretendardMedium from "../../assets/fonts/Pretendard-Medium.otf";
 import PretendardRegular from "../../assets/fonts/Pretendard-Regular.otf";
 import PretendardSemiBold from "../../assets/fonts/Pretendard-SemiBold.otf";
+import { startAnalytics, type Firebase } from "@/shared/lib/analytics";
 import { createSessionStorage } from "@/shared/lib/session-storage";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { OfflineBanner } from "@/shared/ui/offline-banner";
+import { PortalHost } from "@/shared/ui/portal";
 import { PabomAppIcon, PabomLogo } from "@/shared/ui/pabom-logo";
 import { semantic, shadows, toNativeShadow } from "@/shared/ui/theme";
 import { Toaster } from "@/shared/ui/toast";
@@ -26,6 +35,22 @@ SplashScreen.setOptions({ fade: false });
 
 // 가입 토큰·로그인 계정은 SecureStore 에 둔다 (웹의 sessionStorage 자리)
 configureSessionStorage(createSessionStorage());
+
+// 위에서 import 하면 네이티브 모듈이 없는 개발 앱(예전 빌드)이 켜지지 않아 여기서 불러온다
+if (Platform.OS !== "web") {
+  startAnalytics({
+    // Android 는 google-services.json 하나만 있어도 Firebase 가 켜져, 두 파일이 다 있는 빌드인지 따로 본다
+    enabled: env.analyticsEnabled && Constants.expoConfig?.extra?.firebaseReady === true,
+    appEnv: appEnvOf(env.apiBaseUrl),
+    load: () =>
+      ({
+        // oxlint-disable-next-line typescript/no-require-imports
+        ...require("@react-native-firebase/app"),
+        // oxlint-disable-next-line typescript/no-require-imports
+        ...require("@react-native-firebase/analytics"),
+      }) as Firebase,
+  });
+}
 
 const FONTS = {
   "Pretendard-Regular": PretendardRegular,
@@ -39,30 +64,45 @@ const FONTS = {
  * QueryClient·API 클라이언트·zod 스키마는 @pabom/core 에서 웹과 같은 것을 쓴다
  */
 export default function RootLayout() {
+  // 알림을 누르면 data.url 화면으로 (꺼져 있던 앱이 알림으로 켜진 경우 포함)
+  useNotificationTapRedirect();
+
   return (
     <QueryClientProvider client={getQueryClient()}>
       <SafeAreaProvider>
         <StatusBar style="dark" />
-        <View style={styles.root}>
-          <OfflineBanner />
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: semantic.background },
-              animation: "slide_from_right",
-            }}
-          >
-            <Stack.Screen name="index" options={{ animation: "none" }} />
-            <Stack.Screen name="welcome" options={{ animation: "fade" }} />
-            <Stack.Screen name="(app)" options={{ animation: "fade" }} />
-          </Stack>
+        <GestureHandlerRootView style={styles.root}>
+          {/* 시트·창은 화면 스택 위 같은 층(PortalHost)에 그린다. 토스트는 그보다 위 */}
+          <PortalHost>
+            <OfflineBanner />
+            {/* 첫 화면의 이벤트보다 먼저 지금 화면을 알리도록 Stack 앞에 둔다 */}
+            <ScreenTracker />
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: semantic.background },
+                animation: "slide_from_right",
+              }}
+            >
+              <Stack.Screen name="index" options={{ animation: "none" }} />
+              <Stack.Screen name="welcome" options={{ animation: "fade" }} />
+              <Stack.Screen name="(app)" options={{ animation: "fade" }} />
+            </Stack>
+            <SessionExpiredDialog />
+          </PortalHost>
           <Toaster />
-          <SessionExpiredDialog />
           <SplashGate />
-        </View>
+        </GestureHandlerRootView>
       </SafeAreaProvider>
     </QueryClientProvider>
   );
+}
+
+/** 화면이 바뀔 때마다 화면 조회를 남긴다 (이용 통계) */
+function ScreenTracker() {
+  const pathname = usePathname();
+  useEffect(() => trackScreen(pathname), [pathname]);
+  return null;
 }
 
 /**
@@ -109,7 +149,14 @@ function SessionExpiredDialog() {
   const pathname = usePathname();
   const queryClient = useQueryClient();
 
-  useEffect(() => onSessionExpired(() => setOpen(true)), []);
+  useEffect(
+    () =>
+      onSessionExpired(() => {
+        track("app_problem", { kind: "session_expired" });
+        setOpen(true);
+      }),
+    [],
+  );
 
   return (
     <ConfirmDialog

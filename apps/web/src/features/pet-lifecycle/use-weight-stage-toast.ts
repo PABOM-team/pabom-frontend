@@ -3,12 +3,18 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { petQueries } from "@/entities/pet";
 import { speciesQueries } from "@/entities/species";
+import { track } from "@pabom/core/analytics/analytics";
 import { petsApi, recordsApi } from "@pabom/core/api/endpoints";
 import { getErrorMessage } from "@pabom/core/api/errors";
 import { invalidateCareData } from "@pabom/core/api/query-keys";
 import { WEIGHT_CODE } from "@pabom/core/domain/care";
 import { lifeStageIdOf } from "@pabom/core/domain/pet";
-import { PLATEAU_SAMPLE, weightStageSuggestion } from "@pabom/core/domain/weight-stage";
+import {
+  PLATEAU_SAMPLE,
+  weightStageBlocked,
+  weightStageSuggestion,
+} from "@pabom/core/domain/weight-stage";
+import { trackSaveFail } from "@/shared/lib/track-save-fail";
 import { toast } from "@/shared/ui/toast";
 
 /**
@@ -17,6 +23,7 @@ import { toast } from "@/shared/ui/toast";
  * - ② 어린 개체가 성체 참고 체중 이상: "다 자란 것 같아요. 성체 기준 체크 리스트로 바꿀까요?" [바꾸기]
  * - ① 어린 개체의 최근 체중 3개가 정체: "체중이 더 늘지 않고 있어요. …" [바꾸기]
  * 토스트는 한 번에 하나라 '나중에'는 따로 없고, 그냥 두면 사라진다.
+ * 어린 개체인데 아직 제안할 수 없으면(최소 나이 전·체중 기록 부족) 그 이유와 누를 수 없는 [바꾸기]를 보여 준다 (QA T05-08).
  * 제안할 게 있으면 true
  */
 export function useWeightStageToast() {
@@ -25,8 +32,14 @@ export function useWeightStageToast() {
   const setStage = (petId: string, code: string) =>
     petsApi
       .update(petId, { lifeStageId: lifeStageIdOf(code), stageCertainty: "CONFIRMED" })
-      .then(() => toast("체크 리스트를 바꿨어요"))
-      .catch((error: unknown) => toast(getErrorMessage(error, "단계를 바꾸지 못했어요.")))
+      .then(() => {
+        track("pet_stage_set", { via: "weight_toast" });
+        toast("체크 리스트를 바꿨어요");
+      })
+      .catch((error: unknown) => {
+        trackSaveFail("pet", "stage", error);
+        toast(getErrorMessage(error, "단계를 바꾸지 못했어요."));
+      })
       .finally(() => invalidateCareData(queryClient));
 
   return async ({
@@ -41,7 +54,7 @@ export function useWeightStageToast() {
   }) => {
     try {
       const [pets, speciesList] = await Promise.all([
-        queryClient.fetchQuery(petQueries.list("active")),
+        queryClient.fetchQuery(petQueries.list()),
         queryClient.fetchQuery(speciesQueries.list()),
       ]);
       const pet = pets.find((p) => p.id === petId);
@@ -58,7 +71,15 @@ export function useWeightStageToast() {
         .filter((w): w is number => Boolean(w));
       const weights = [weightG, ...earlier];
       const suggestion = weightStageSuggestion({ pet, species, weights });
-      if (!suggestion) return false;
+      if (!suggestion) {
+        const blocked = weightStageBlocked({ pet, species, weights });
+        if (blocked) {
+          toast(blocked.message, {
+            action: { label: blocked.actionLabel, onClick: () => {}, disabled: true },
+          });
+        }
+        return false;
+      }
       toast(suggestion.message, {
         action: {
           label: suggestion.actionLabel,

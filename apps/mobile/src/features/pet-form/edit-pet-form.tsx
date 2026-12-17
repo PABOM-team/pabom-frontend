@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
+import { Pressable, StyleSheet } from "react-native";
 import { speciesQueries } from "@/entities/species";
+import { yesNo } from "@pabom/core/analytics/values";
+import { track } from "@pabom/core/analytics/analytics";
 import { petsApi } from "@pabom/core/api/endpoints";
 import { getErrorMessage, getFieldErrors } from "@pabom/core/api/errors";
 import { invalidateCareData } from "@pabom/core/api/query-keys";
-import { isPetPhotoDisabled, isRoutineDetached } from "@pabom/core/config/env";
 import {
   morphFields,
   serverFileId,
@@ -18,16 +20,19 @@ import {
   type Sex,
 } from "@pabom/core/domain/pet";
 import { todayYmd } from "@pabom/core/lib/date";
+import { trackSaveFail } from "@/shared/lib/track-save-fail";
 import { Button } from "@/shared/ui/button";
 import { DateField } from "@/shared/ui/calendar";
-import { ChipGroup } from "@/shared/ui/chip";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
+import { ChipGroup } from "@/shared/ui/chip";
 import { Field, FieldButton, Input } from "@/shared/ui/form";
 import { ChevronDownIcon } from "@/shared/ui/icons";
-import { Screen, ScreenBody } from "@/shared/ui/screen";
+import { Screen, ScreenBody, ScreenFooter } from "@/shared/ui/screen";
 import { Sheet } from "@/shared/ui/sheet";
+import { Text } from "@/shared/ui/text";
+import { radius, semantic } from "@/shared/ui/theme";
 import { toast } from "@/shared/ui/toast";
-import { TopBar, TopBarAction } from "@/shared/ui/top-bar";
+import { TopBar } from "@/shared/ui/top-bar";
 import { HatchFields, MorphPicker, PetPhotoPicker, type PhotoValue } from "./fields";
 
 type Draft = {
@@ -58,7 +63,7 @@ const fromPet = (pet: Pet): Draft => ({
 });
 
 /**
- * SCR-P05 개체 정보 수정. 저장은 바뀐 내용이 있을 때만 켜진다.
+ * SCR-P05 개체 정보 수정. 회색 바탕 위 칸들, 아래 고정 '저장'은 바뀐 내용이 있을 때만 켜진다.
  * 종은 고칠 수 없어서(틀렸으면 삭제 뒤 다시 등록 [제안]) 보여 주지 않는다.
  */
 export function EditPetForm({ pet, onDelete }: { pet: Pet; onDelete: () => void }) {
@@ -101,10 +106,13 @@ export function EditPetForm({ pet, onDelete }: { pet: Pet; onDelete: () => void 
       return petsApi.update(pet.id, input);
     },
     onSuccess: async (updated) => {
+      const stageChanged = updated.lifeStageCode !== pet.lifeStageCode;
+      track("pet_edit", { stage_changed: yesNo(stageChanged) });
+      if (stageChanged) track("pet_stage_set", { via: "edit" });
       await invalidateCareData(queryClient);
       back();
-      // 생애 단계가 바뀌었을 때만 C3-3 토스트. 일정 쪽이 이 개체를 모르면(한쪽만 진짜) 띄우지 않는다
-      if (!isRoutineDetached && updated.lifeStageCode !== pet.lifeStageCode) {
+      // 생애 단계가 바뀌었을 때만 C3-3 토스트
+      if (updated.lifeStageCode !== pet.lifeStageCode) {
         toast("체크 리스트를 다시 제안했어요", {
           action: {
             label: "확인하기",
@@ -115,6 +123,7 @@ export function EditPetForm({ pet, onDelete }: { pet: Pet; onDelete: () => void 
       }
     },
     onError: (error) => {
+      trackSaveFail("pet", "edit", error);
       const fields = getFieldErrors(error);
       if (fields.name) setNameError(fields.name);
       toast(getErrorMessage(error, "저장하지 못했어요."));
@@ -127,25 +136,13 @@ export function EditPetForm({ pet, onDelete }: { pet: Pet; onDelete: () => void 
         leading="close"
         title="개체 정보 수정"
         onLeading={() => (dirty ? setExitOpen(true) : back())}
-        trailing={
-          <TopBarAction
-            disabled={!dirty || !valid || uploading || save.isPending}
-            onPress={() => save.mutate()}
-          >
-            저장
-          </TopBarAction>
-        }
       />
-      <ScreenBody gap={20}>
-        {/* 개체·사진이 한쪽만 진짜 백엔드면 서로 파일 ID를 몰라서 사진 칸을 숨긴다 */}
-        {!isPetPhotoDisabled ? (
-          <PetPhotoPicker
-            variant="edit"
-            value={draft.photo}
-            onChange={(photo) => patch({ photo })}
-            onBusyChange={setUploading}
-          />
-        ) : null}
+      <ScreenBody gap={24} contentStyle={styles.body}>
+        <PetPhotoPicker
+          value={draft.photo}
+          onChange={(photo) => patch({ photo })}
+          onBusyChange={setUploading}
+        />
         <Field label="이름" error={nameError}>
           <Input
             maxLength={20}
@@ -160,7 +157,7 @@ export function EditPetForm({ pet, onDelete }: { pet: Pet; onDelete: () => void 
         <Field label="모프">
           <FieldButton
             placeholder="모프를 골라 주세요"
-            icon={<ChevronDownIcon size={16} />}
+            icon={<ChevronDownIcon size={16} color={semantic.mutedForeground} />}
             onPress={() => setMorphOpen(true)}
           >
             {draft.morph}
@@ -179,7 +176,6 @@ export function EditPetForm({ pet, onDelete }: { pet: Pet; onDelete: () => void 
         <Field label="성별">
           <ChipGroup
             label="성별"
-            size="sm"
             options={sexSchema.options.map((value) => ({ value, label: SEX_LABEL[value] }))}
             value={draft.sex}
             onChange={(sex) => patch({ sex: sex ?? "unknown" })}
@@ -193,10 +189,27 @@ export function EditPetForm({ pet, onDelete }: { pet: Pet; onDelete: () => void 
             onChange={(acquiredOn) => patch({ acquiredOn })}
           />
         </Field>
-        <Button variant="outline" size="xl" onPress={onDelete}>
-          개체 삭제
-        </Button>
+        {/* Figma P05: 흰 바탕 · 빨간 글자 '개체 삭제' */}
+        <Pressable
+          accessibilityRole="button"
+          onPress={onDelete}
+          style={({ pressed }) => [styles.delete, pressed && styles.pressed]}
+        >
+          <Text variant="body-xl" weight="semibold" color={semantic.destructive}>
+            개체 삭제
+          </Text>
+        </Pressable>
       </ScreenBody>
+      <ScreenFooter minBottom={26}>
+        <Button
+          size="xl"
+          disabled={!dirty || !valid || uploading}
+          loading={save.isPending}
+          onPress={() => save.mutate()}
+        >
+          저장
+        </Button>
+      </ScreenFooter>
 
       <Sheet
         open={morphOpen}
@@ -224,3 +237,15 @@ export function EditPetForm({ pet, onDelete }: { pet: Pet; onDelete: () => void 
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  body: { paddingHorizontal: 16 },
+  delete: {
+    height: 56,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.lg,
+    backgroundColor: semantic.card,
+  },
+  pressed: { opacity: 0.7 },
+});

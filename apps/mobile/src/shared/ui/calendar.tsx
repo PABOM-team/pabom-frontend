@@ -28,6 +28,12 @@ import { IconButton } from "./top-bar";
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 const MONTHS = Array.from({ length: 12 }, (_, i) => i);
 
+/** 칸 목록을 7칸씩 끊는다. 마지막 주는 빈 칸(null)으로 채워 열을 맞춘다 */
+function toWeeks<T>(cells: (T | null)[]): (T | null)[][] {
+  const padded = [...cells, ...Array.from({ length: (7 - (cells.length % 7)) % 7 }, () => null)];
+  return Array.from({ length: padded.length / 7 }, (_, w) => padded.slice(w * 7, w * 7 + 7));
+}
+
 /** 연·월 고르기. 헤더를 누르면 날짜 격자 대신 보인다 */
 function YearMonthPicker({
   month,
@@ -54,9 +60,9 @@ function YearMonthPicker({
           onPress={() => setYear((y) => subYears(y, 1))}
           style={!canPrevYear && { opacity: 0.3 }}
         >
-          <ChevronLeftIcon size={16} color={semantic.mutedForeground} />
+          <ChevronLeftIcon size={16} color={semantic.foreground} />
         </IconButton>
-        <Text variant="body-xl" weight="bold">
+        <Text variant="body-xl" weight="semibold">
           {format(year, "yyyy년")}
         </Text>
         <IconButton
@@ -66,7 +72,7 @@ function YearMonthPicker({
           onPress={() => setYear((y) => addYears(y, 1))}
           style={!canNextYear && { opacity: 0.3 }}
         >
-          <ChevronRightIcon size={16} color={semantic.mutedForeground} />
+          <ChevronRightIcon size={16} color={semantic.foreground} />
         </IconButton>
       </View>
       <View style={styles.monthGrid}>
@@ -92,10 +98,10 @@ function YearMonthPicker({
             >
               <Text
                 variant="body-lg"
-                weight={selected ? "bold" : "regular"}
+                weight={selected ? "semibold" : "regular"}
                 color={
                   selected
-                    ? "#ffffff"
+                    ? semantic.primaryForeground
                     : disabled
                       ? semantic.disabledForeground
                       : semantic.foreground
@@ -111,7 +117,10 @@ function YearMonthPicker({
   );
 }
 
-/** 달력 한 달 (D3). min/max 밖의 날은 고를 수 없다 */
+/**
+ * 달력 한 달 (Figma 달력 · D3). 날 칸 34 동그라미: 고름 primary · 오늘 파란 테두리 · 못 고름 gray-300.
+ * min/max 밖의 날은 고를 수 없다
+ */
 export function Calendar({
   value,
   onChange,
@@ -142,7 +151,7 @@ export function Calendar({
           onPress={() => setMonth((m) => subMonths(m, 1))}
           style={[!canPrev && { opacity: 0.3 }, picking && { opacity: 0 }]}
         >
-          <ChevronLeftIcon size={16} color={semantic.mutedForeground} />
+          <ChevronLeftIcon size={16} color={semantic.foreground} />
         </IconButton>
         <Pressable
           accessibilityRole="button"
@@ -154,11 +163,11 @@ export function Calendar({
             pressed && { backgroundColor: semantic.muted },
           ]}
         >
-          <Text variant="body-xl" weight="bold">
+          <Text variant="body-xl" weight="semibold">
             {format(month, "yyyy년 M월")}
           </Text>
           <View style={picking && { transform: [{ rotate: "180deg" }] }}>
-            <ChevronDownIcon size={16} color={semantic.mutedForeground} />
+            <ChevronDownIcon size={16} color={semantic.foreground} />
           </View>
         </Pressable>
         <IconButton
@@ -168,7 +177,7 @@ export function Calendar({
           onPress={() => setMonth((m) => addMonths(m, 1))}
           style={[!canNext && { opacity: 0.3 }, picking && { opacity: 0 }]}
         >
-          <ChevronRightIcon size={16} color={semantic.mutedForeground} />
+          <ChevronRightIcon size={16} color={semantic.foreground} />
         </IconButton>
       </View>
       {picking ? (
@@ -186,55 +195,58 @@ export function Calendar({
           <View style={styles.weekRow}>
             {WEEKDAYS.map((d) => (
               <View key={d} style={styles.weekCell}>
-                <Text variant="body-md" color={semantic.mutedForeground}>
+                <Text variant="body-md" weight="medium" color={semantic.mutedForeground}>
                   {d}
                 </Text>
               </View>
             ))}
           </View>
+          {/* 한 주씩 줄로 나눠 그린다. 퍼센트 너비 + 줄바꿈은 반올림 때문에 한 줄에 6칸만 차 요일이 밀린다 */}
           <View style={styles.dayGrid}>
-            {Array.from({ length: blanks }, (_, i) => (
-              <View key={`b${i}`} style={styles.dayCell} />
+            {toWeeks([...Array.from({ length: blanks }, () => null), ...days]).map((week, w) => (
+              <View key={w} style={styles.dayRow}>
+                {week.map((day, i) => {
+                  if (!day) return <View key={`b${i}`} style={styles.dayCell} />;
+                  const ymd = toYmd(day);
+                  const disabled = Boolean((min && ymd < min) || (max && ymd > max));
+                  const selected = value === ymd;
+                  const isToday = isSameDay(day, fromYmd(today));
+                  return (
+                    <View key={ymd} style={styles.dayCell}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={formatFullDate(day)}
+                        accessibilityState={{ selected, disabled }}
+                        disabled={disabled}
+                        onPress={() => onChange(ymd)}
+                        style={({ pressed }) => [
+                          styles.day,
+                          pressed && !disabled && { backgroundColor: semantic.muted },
+                          isToday && !selected && styles.today,
+                          selected && { backgroundColor: semantic.primary },
+                        ]}
+                      >
+                        <Text
+                          variant="body-lg"
+                          weight={selected || (isToday && !disabled) ? "semibold" : "regular"}
+                          color={
+                            selected
+                              ? semantic.primaryForeground
+                              : disabled
+                                ? semantic.disabledForeground
+                                : isToday
+                                  ? semantic.primary
+                                  : semantic.foreground
+                          }
+                        >
+                          {format(day, "d")}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  );
+                })}
+              </View>
             ))}
-            {days.map((day) => {
-              const ymd = toYmd(day);
-              const disabled = Boolean((min && ymd < min) || (max && ymd > max));
-              const selected = value === ymd;
-              const isToday = isSameDay(day, fromYmd(today));
-              return (
-                <View key={ymd} style={styles.dayCell}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={formatFullDate(day)}
-                    accessibilityState={{ selected, disabled }}
-                    disabled={disabled}
-                    onPress={() => onChange(ymd)}
-                    style={({ pressed }) => [
-                      styles.day,
-                      pressed && !disabled && { backgroundColor: semantic.muted },
-                      isToday && !selected && styles.today,
-                      selected && { backgroundColor: semantic.primary },
-                    ]}
-                  >
-                    <Text
-                      variant="body-lg"
-                      weight={selected || isToday ? "bold" : "regular"}
-                      color={
-                        selected
-                          ? "#ffffff"
-                          : disabled
-                            ? semantic.disabledForeground
-                            : isToday
-                              ? semantic.primary
-                              : semantic.foreground
-                      }
-                    >
-                      {format(day, "d")}
-                    </Text>
-                  </Pressable>
-                </View>
-              );
-            })}
           </View>
         </>
       )}
@@ -362,11 +374,13 @@ export function DateField({
 }
 
 const styles = StyleSheet.create({
+  /** 이전·다음 16 아이콘이 날 칸 열(좌우 8)에 맞도록 44 터치 칸을 바깥으로 넓힌다 */
   nav: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: 8,
+    marginHorizontal: -4,
+    paddingBottom: 4,
   },
   monthTitle: {
     height: 40,
@@ -385,10 +399,22 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: radius.lg,
   },
-  weekRow: { flexDirection: "row" },
-  weekCell: { width: `${100 / 7}%`, alignItems: "center", paddingVertical: 6 },
-  dayGrid: { flexDirection: "row", flexWrap: "wrap", rowGap: 4 },
-  dayCell: { width: `${100 / 7}%`, alignItems: "center" },
-  day: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
-  today: { borderWidth: 1.5, borderColor: semantic.primary },
+  weekRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  weekCell: { width: 34, alignItems: "center" },
+  dayGrid: { rowGap: 4, marginTop: 4 },
+  dayRow: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 8 },
+  dayCell: { width: 34, alignItems: "center" },
+  day: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.full,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  today: { borderWidth: 1.3, borderColor: semantic.primary },
 });

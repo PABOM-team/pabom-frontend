@@ -1,5 +1,4 @@
 import { format, parseISO } from "date-fns";
-import { isRoutineFoodNameSupported } from "../config/env";
 import {
   invert,
   LIFE_STAGE_CODE_OF,
@@ -28,6 +27,7 @@ import {
   careTitle,
   compareCareItems,
   INTAKE_LABEL,
+  isFeedItem,
   recordKindOf,
   routineLabel,
   SKIP_REASONS,
@@ -68,8 +68,20 @@ const toId = (value: number | null | undefined) =>
 const toNumber = (value: string | null | undefined) =>
   value === null || value === undefined ? null : Number(value);
 
+const HEX = "0123456789abcdef";
+
+/** 앱(Hermes)에는 crypto.randomUUID 가 없을 수 있어 Math.random 으로 UUID v4 를 만든다. 멱등 키라 암호학적 난수는 필요 없다 */
+const fallbackUuid = () =>
+  "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (char) => {
+    const n = Math.floor(Math.random() * 16);
+    return HEX[char === "x" ? n : (n & 0x3) | 0x8] ?? "0";
+  });
+
+/** 서버가 clientRequestId 를 UUID 로 검증하므로 항상 UUID 형식으로 만든다 */
 export function newRequestId() {
-  return crypto.randomUUID();
+  return typeof globalThis.crypto?.randomUUID === "function"
+    ? globalThis.crypto.randomUUID()
+    : fallbackUuid();
 }
 
 // ── 관리 루틴 ─────────────────────────────────────────────
@@ -84,7 +96,7 @@ type RoutineFields = {
   defaultCycleDays: number | null | undefined;
   minDays: number | null | undefined;
   maxDays: number | null | undefined;
-  cycleSource: "GUIDELINE" | "USER_CUSTOM";
+  cycleSource: string;
   enabled: boolean;
   startDate: string | null;
   nextDueAt: string | null;
@@ -169,7 +181,7 @@ export const toRoutineFromDetails = (raw: BackendRoutineDetails): Routine =>
 
 export const toRoutineState = (raw: BackendRoutineState): RoutineState => ({
   id: String(raw.id),
-  lastDoneOn: raw.lastDoneOn,
+  lastDoneOn: raw.lastDoneOn ?? null,
   nextDueOn: raw.nextDueOn,
 });
 
@@ -179,7 +191,7 @@ export function toRoutineUpdate(input: RoutineUpdateInput): BackendRoutineUpdate
   if (input.enabled !== undefined) out.isEnabled = input.enabled;
   // 앱의 reason은 자유 글인데 백엔드 reason은 enum이라, 글은 reasonNote(100자)로 보낸다 [백엔드 확인 필요]
   if (input.reason) out.reasonNote = input.reason.slice(0, 100);
-  if (input.foodName !== undefined && isRoutineFoodNameSupported) out.foodName = input.foodName;
+  if (input.foodName !== undefined) out.foodName = input.foodName;
   return out;
 }
 
@@ -260,8 +272,9 @@ function toTask(pet: { petId: number; name: string }, raw: BackendTask, future: 
     careItem,
     careItemName,
     recordKind,
-    // 먹이 이름은 오늘 할 일 응답에 없어 항목 이름만 (급여 · 먹이 이름은 일정 화면에서) [백엔드 확인 필요]
+    // 먹이 이름은 따로 두고 화면에서 붙인다 (없으면 가이드라인 기본 먹이로, taskTitle)
     title: careTitle(careItemName, recordKind),
+    foodName: isFeedItem(recordKind) ? text(raw.foodName) : null,
     intervalDays: raw.intervalDays ?? null,
     dueOn: raw.dueDate,
     originalDueOn: raw.originalDueDate ?? null,
@@ -286,7 +299,13 @@ const TASK_ORDER: Record<TaskState, number> = { todo: 0, planned: 0, done: 1, sk
 /** GET /today → 앱 오늘 할 일. 앞 날짜를 조회했으면 할 일을 '예정'으로 */
 export function toToday(raw: BackendToday, today = format(new Date(), "yyyy-MM-dd")): Today {
   const future = raw.date > today;
-  const items = raw.pets.flatMap((pet) => pet.tasks.map((task) => toTask(pet, task, future)));
+  // 앞 날짜를 조회해도 백엔드는 그때까지 안 한 할 일을 OVERDUE(원래 예정일 그대로)로 함께 준다.
+  // 앞 날짜에는 그날 예정된 할 일만 보여야 하므로(U1) 예정일이 조회한 날보다 앞선 것은 뺀다 (QA T06-03)
+  const items = raw.pets.flatMap((pet) =>
+    pet.tasks
+      .filter((task) => !future || task.dueDate >= raw.date)
+      .map((task) => toTask(pet, task, future)),
+  );
   items.sort(
     (a, b) =>
       TASK_ORDER[a.state] - TASK_ORDER[b.state] ||
@@ -294,7 +313,18 @@ export function toToday(raw: BackendToday, today = format(new Date(), "yyyy-MM-d
       a.petName.localeCompare(b.petName) ||
       compareCareItems(a, b),
   );
-  return { date: raw.date, items };
+  const next = raw.nextUpcoming;
+  return {
+    date: raw.date,
+    items,
+    next: next
+      ? {
+          petId: String(next.petId),
+          careItemName: routineLabel(next.itemCode),
+          dueOn: next.dueDate,
+        }
+      : null,
+  };
 }
 
 // ── 기록 ──────────────────────────────────────────────────
@@ -348,9 +378,11 @@ function toRevision(revision: BackendRevision) {
 
 /**
  * 백엔드는 할 일 체크로 만든 기록도 source=MANUAL로 주고, 직접 기록도 routineId가 붙어
- * 둘을 가를 수 없다 [백엔드 확인 필요]. MANUAL이면 모름(null)으로 두어 라벨을 숨긴다
+ * 둘을 가를 수 없다 [백엔드 확인 필요]. MANUAL이면 모름(null)으로 두어 라벨을 숨긴다.
+ * 인계 카드로 받은 기록(HANDOVER)도 내가 체크한 할 일이 아니라 라벨을 숨긴다
  */
-const methodOf = (source: string): CareRecord["method"] => (source === "MANUAL" ? null : "routine");
+const methodOf = (source: string): CareRecord["method"] =>
+  source === "MANUAL" || source === "HANDOVER" ? null : "routine";
 
 export function toCareRecord(raw: BackendRecord, revisions: BackendRevision[] = []): CareRecord {
   const careItem = raw.itemCode;

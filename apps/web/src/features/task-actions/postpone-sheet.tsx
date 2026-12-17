@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { SKIP_REASONS } from "@pabom/core/domain/care";
-import type { Task } from "@pabom/core/domain/today";
+import { postponeQuickDates, type Task } from "@pabom/core/domain/today";
 import { addDays, formatShortDay, toYmd } from "@pabom/core/lib/date";
 import { Button } from "@/shared/ui/button";
 import { DatePickerSheet } from "@/shared/ui/calendar";
@@ -24,7 +24,8 @@ export function PostponeSheet({
 }: {
   task: Task | null;
   onOpenChange: (open: boolean) => void;
-  onSubmit: (task: Task, date: string) => void;
+  /** via: 빠른 날짜 칩으로 골랐는지 달력으로 골랐는지 (이용 통계) */
+  onSubmit: (task: Task, date: string, via: "chip" | "calendar") => void;
   pending: boolean;
 }) {
   const [shown, setShown] = useState<Task | null>(null);
@@ -32,10 +33,8 @@ export function PostponeSheet({
   const [calendarOpen, setCalendarOpen] = useState(false);
   const today = new Date();
   const already = task?.originalDueOn ? task : null;
-  const quick = (already ? [2, 3] : [1, 2]).map((n) => ({
-    value: toYmd(addDays(today, n)),
-    label: ["", "내일", "모레", "글피"][n]!,
-  }));
+  // 지금 예정일과 같은 날은 빼고 내일·모레·글피 중 두 개 (이미 미룬 할 일을 같은 날로 다시 미루지 않게)
+  const quick = postponeQuickDates({ dueOn: (task ?? shown)?.dueOn ?? "" }, today);
 
   if (task && task.routineId !== shown?.routineId) {
     setShown(task);
@@ -58,8 +57,9 @@ export function PostponeSheet({
         footer={
           <Button
             size="xl"
-            disabled={!date || pending}
-            onClick={() => current && date && onSubmit(current, date)}
+            disabled={!date}
+            loading={pending}
+            onClick={() => current && date && onSubmit(current, date, custom ? "calendar" : "chip")}
           >
             미루기
           </Button>
@@ -67,24 +67,36 @@ export function PostponeSheet({
       >
         {already?.originalDueOn ? (
           <>
-            <InfoBox tone="primary" className="mb-3 text-body-lg">
+            <InfoBox tone="primary" className="mb-3">
               이미 미룬 할 일이에요 · 원래 {formatShortDay(already.originalDueOn)} → 지금{" "}
               {formatShortDay(already.dueOn)}
             </InfoBox>
-            <p className="mb-3 text-body-lg text-secondary-text">
+            <p className="mb-3 text-body-md font-medium text-muted-foreground">
               {already.petName} · {already.careItemName} · 한 번 더 미룰 수 있어요.
             </p>
           </>
         ) : null}
-        <div className="flex flex-wrap gap-2">
-          <ChipGroup
-            label="미룰 날"
-            className="contents"
-            options={quick}
-            value={custom ? null : date}
-            onChange={(v) => v && setDate(v)}
-          />
-          <Chip selected={Boolean(custom)} onClick={() => setCalendarOpen(true)}>
+        <div role="radiogroup" aria-label="미룰 날" className="flex flex-wrap gap-1.5">
+          {quick.map((option) => {
+            const selected = !custom && date === option.value;
+            return (
+              <Chip
+                key={option.value}
+                role="radio"
+                aria-checked={selected}
+                selected={selected}
+                onClick={() => setDate(option.value)}
+              >
+                {option.label}
+              </Chip>
+            );
+          })}
+          <Chip
+            role="radio"
+            aria-checked={Boolean(custom)}
+            selected={Boolean(custom)}
+            onClick={() => setCalendarOpen(true)}
+          >
             {custom ? formatShortDay(date) : "달력에서 고르기"}
           </Chip>
         </div>
@@ -106,7 +118,7 @@ export function PostponeSheet({
         confirmLabel="미루기"
         onConfirm={(ymd) => {
           setDate(ymd);
-          if (current) onSubmit(current, ymd);
+          if (current) onSubmit(current, ymd, "calendar");
         }}
       />
     </>
@@ -144,14 +156,17 @@ export function SkipSheet({
           : undefined
       }
       footer={
-        <Button size="xl" disabled={pending} onClick={() => current && onSubmit(current, reason)}>
+        <Button size="xl" loading={pending} onClick={() => current && onSubmit(current, reason)}>
           건너뛰기
         </Button>
       }
     >
-      <SheetLabel className="mt-1">이유 (선택)</SheetLabel>
+      <SheetLabel first className="mb-1.5">
+        이유 (선택)
+      </SheetLabel>
       <ChipGroup
         label="건너뛰는 이유"
+        className="gap-1.5"
         allowDeselect
         options={SKIP_REASONS.map((value) => ({ value, label: value }))}
         value={reason}

@@ -1,6 +1,6 @@
 import { addDays, differenceInCalendarDays, isAfter, isBefore, startOfDay } from "date-fns";
 import { z } from "zod";
-import { recordKindSchema } from "./care";
+import { formatInterval, isFeedItem, recordKindSchema } from "./care";
 import { careLabelSchema } from "./species";
 
 export const ROUTINE_INTERVAL_MIN = 1;
@@ -51,6 +51,19 @@ export type RoutineUpdateInput = {
 };
 
 /**
+ * 수정 창에 보여 줄 가이드라인 주기 범위 (v1.2 P03).
+ * 직접 바꾼 주기는 범위를 숨기고 되돌리기만 보여 준다. 범위가 한 값뿐인 항목(청소 30~30일,
+ * 분무·물 갈기 1~1일 같은 O/X 항목)은 고를 폭이 없으니 주기만 보여 준다 (QA T03-05)
+ */
+export function guidelineRange(
+  routine: Pick<Routine, "customized" | "minDays" | "maxDays">,
+): { min: number; max: number } | null {
+  const { customized, minDays, maxDays } = routine;
+  if (customized || !minDays || !maxDays || minDays >= maxDays) return null;
+  return { min: minDays, max: maxDays };
+}
+
+/**
  * [from, to] 구간(양 끝 포함)에서 루틴이 돌아오는 날짜를 구한다.
  * 홈 캘린더의 미래 날짜 미리보기와 알림 예약에서 같이 쓴다.
  */
@@ -80,3 +93,37 @@ export function getOccurrences(
   }
   return result;
 }
+
+/**
+ * 단계 확인 전 개체의 체크 리스트(P03)에서 '지금 며칠마다 먹이고 있나요?'를 물을 급여 일정.
+ * 켜진 급여형 일정 중 첫 번째. 없으면 묻지 않는다.
+ */
+export function feedRoutineToAsk<T extends Pick<Routine, "enabled" | "recordKind">>(
+  routines: readonly T[],
+): T | null {
+  return routines.find((r) => r.enabled && isFeedItem(r.recordKind)) ?? null;
+}
+
+/** 급여 주기를 모를 때 잡는 주기 (P03 단계 확인 전: 모르면 매일) */
+export const UNKNOWN_FEED_INTERVAL_DAYS = 1;
+
+/**
+ * '지금 며칠마다 먹이고 있나요?' 입력값 → 저장할 주기.
+ * 비우면 모름으로 보고 매일, 범위를 벗어나거나 숫자가 아니면 null(저장 불가).
+ */
+export function feedIntervalFromAnswer(text: string): number | null {
+  const trimmed = text.trim();
+  if (trimmed === "") return UNKNOWN_FEED_INTERVAL_DAYS;
+  if (!/^[0-9]+$/.test(trimmed)) return null;
+  const days = Number(trimmed);
+  return days >= ROUTINE_INTERVAL_MIN && days <= ROUTINE_INTERVAL_MAX ? days : null;
+}
+
+/** 단계 확인 전 급여 주기 질문 문구 (P03) */
+export const FEED_INTERVAL_ASK = {
+  title: "지금 며칠마다 먹이고 있나요?",
+  hint: "적어 주면 그 주기로 맞춰요. 모르면 비워 두고 저장하세요. 매일로 잡아요.",
+} as const;
+
+export const feedIntervalSavedMessage = (name: string, days: number) =>
+  `${name} 주기를 ${formatInterval(days)}로 잡았어요`;

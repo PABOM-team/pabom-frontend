@@ -31,45 +31,34 @@ pnpm dev:mobile
 
 ### 웹 환경 변수 (`apps/web/.env.local`)
 
-기본 설정은 **로그인·약관 동의만 개발 서버(`dev.api.pabom.app`)로, 나머지는 MSW 목업**이다.
+웹은 항상 백엔드 REST API를 부른다. 로컬 기본값은 같은 주소의 `/api/v1`을 Next 프록시가 개발 서버(`dev.api.pabom.app`)로 넘기는 방식이다.
 
-| 변수                       | 뜻                                                                                                                                                                                                                                                                                                                      |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `API_PROXY_TARGET`         | 로컬 개발 전용. 브라우저가 같은 주소의 `/api/v1`을 부르면 Next 프록시가 이 백엔드로 넘긴다 (서버 전용)                                                                                                                                                                                                                  |
-| `NEXT_PUBLIC_API_BASE_URL` | 브라우저가 부르는 백엔드 주소. **배포에서는 꼭 넣는다**(예: `https://api.pabom.app`). 로컬에서는 비워서 프록시를 탄다                                                                                                                                                                                                   |
-| `NEXT_PUBLIC_API_MOCKING`  | `enabled`면 백엔드에 아직 없는 API를 MSW가 답한다 (`apps/web/src/mocks/handlers.ts`)                                                                                                                                                                                                                                    |
-| `NEXT_PUBLIC_API_LIVE`     | 목업 모드에서도 진짜로 보낼 API 묶음. `auth` = 로그인·약관 동의, `user` = 내 정보·회원 탈퇴, `species` = 종·모프·관리 가이드라인, `pets` = 개체 목록·등록·상세·수정·삭제, `routine` = 체크 리스트·완료/건너뛰기/미루기·오늘 할 일, `record` = 기록, `file` = 사진. 비우면 전부 목업 (`packages/core/src/config/env.ts`) |
+| 변수                            | 뜻                                                                                                                    |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `API_PROXY_TARGET`              | 로컬 개발 전용. 브라우저가 같은 주소의 `/api/v1`을 부르면 Next 프록시가 이 백엔드로 넘긴다 (서버 전용)                |
+| `NEXT_PUBLIC_API_BASE_URL`      | 브라우저가 부르는 백엔드 주소. **배포에서는 꼭 넣는다**(예: `https://api.pabom.app`). 로컬에서는 비워서 프록시를 탄다 |
+| `NEXT_PUBLIC_GA_MEASUREMENT_ID` | GA4 웹 측정 ID. 비우면 아무것도 보내지 않는다. **운영 배포에만** 넣고, dev 배포에는 검증할 때만 잠깐 넣는다           |
 
-앱은 같은 변수를 `EXPO_PUBLIC_` 접두사로 받는다 (`apps/mobile/.env.example`). 앱에는 프록시와 MSW가 없어
-`EXPO_PUBLIC_API_BASE_URL`을 항상 넣고 목업은 `disabled`로 둔다.
+앱은 같은 변수를 `EXPO_PUBLIC_` 접두사로 받는다 (`apps/mobile/.env.example`). 앱에는 프록시가 없어 `EXPO_PUBLIC_API_BASE_URL`을 항상 넣는다.
+이용 통계(GA4)는 Firebase 파일 두 개(`GOOGLE_SERVICES_JSON`·`GOOGLE_SERVICE_INFO_PLIST`)와 `EXPO_PUBLIC_ANALYTICS=enabled`가 모두 있는 빌드에서만 켜진다. 바꾸면 네이티브를 다시 빌드한다.
 
-- 목업 로그인(`NEXT_PUBLIC_API_LIVE` 비움): **카카오 = 기록이 쌓인 기존 회원(유나)**, **구글 = 처음 가입하는 회원**(약관 → 개체 등록 흐름)
-- 목업 데이터는 브라우저 localStorage(`pabom-mock-db`)에 저장된다. 브라우저 콘솔에서 `pabomMock.reset()`으로 초기화 (화면은 Figma 그대로 두려고 버튼을 두지 않는다)
-- 진짜로 로그인한 회원은 목업에서 빈 계정으로 시작한다 (access 토큰의 회원 번호로 목업 계정을 만든다)
-- 인계 카드 예시: `/share/DEMO2026`
-- 스웨거에 있는 API를 전부 dev 백엔드로 보내려면 `NEXT_PUBLIC_API_LIVE=auth,user,species,pets,routine,record,file`.
-  `pets`·`routine`·`record`·`file`은 같이 켠다. 한쪽만 켜면 개체·파일 ID를 서로 몰라서 사진 칸을 숨기고(`isPetPhotoDisabled`)
-  등록 뒤 체크 리스트 대신 상세로 간다(`isRoutineDetached`)
 - 백엔드 응답은 `packages/core/src/domain/backend.ts`(스웨거 모양 zod 스키마)로 받고 `packages/core/src/api/adapters.ts`가
-  화면 모델(문자열 ID·소문자 값)로 바꾼다. 목업도 같은 모양(`apps/web/src/mocks/wire.ts`)으로 답해서 두 모드가 같은 어댑터를 탄다. 백엔드가 아직 주지 않는 값(함께했던 개체 상태,
-  오늘 할 일 수, 할 일 카드의 주기·원래 예정일, 먹이 이름)은 임시 값으로 보이고 `[백엔드 요청]`·`[백엔드 확인 필요]` 주석으로 표시했다
-- 인계 카드와 개체 상태 바꾸기(함께했던 개체)는 스웨거에 없어 항상 목업이다
+  화면 모델(문자열 ID·소문자 값)로 바꾼다. 백엔드가 아직 주지 않는 값(오늘 할 일 수, 할 일 카드의 주기·원래 예정일, 먹이 이름)은
+  임시 값으로 보이고 `[백엔드 요청]`·`[백엔드 확인 필요]` 주석으로 표시했다
 - 화면 흐름과 API 연결표: [docs/screen-flow.md](docs/screen-flow.md)
 
 ## 배포 환경
 
-같은 코드를 환경 변수만 바꿔 세 곳에 배포한다. `NEXT_PUBLIC_` 값은 빌드할 때 들어가므로 바꾸면 다시 배포한다.
+같은 코드를 환경 변수만 바꿔 두 곳에 배포한다. `NEXT_PUBLIC_` 값은 빌드할 때 들어가므로 바꾸면 다시 배포한다.
 **모노레포라 배포 설정의 Root Directory를 `apps/web`으로 둔다** (Vercel이면 프로젝트 설정 → Root Directory).
 설치는 저장소 루트의 `pnpm-lock.yaml`로 한 번에 된다.
 
-| 환경            | 용도                             | `NEXT_PUBLIC_API_BASE_URL`  | `NEXT_PUBLIC_API_MOCKING` | `NEXT_PUBLIC_API_LIVE`                       |
-| --------------- | -------------------------------- | --------------------------- | ------------------------- | -------------------------------------------- |
-| 데모 서버       | 화면 시연. 백엔드 없이 전부 목업 | (비움)                      | `enabled`                 | (비움)                                       |
-| 개발 서버 (dev) | 백엔드 연동. 없는 API만 목업     | `https://dev.api.pabom.app` | `enabled`                 | `auth,user,species,pets,routine,record,file` |
-| 운영 서버       | 실서비스                         | `https://api.pabom.app`     | `disabled`                | (비움)                                       |
+| 환경            | 용도        | `NEXT_PUBLIC_API_BASE_URL`  |
+| --------------- | ----------- | --------------------------- |
+| 개발 서버 (dev) | 백엔드 연동 | `https://dev.api.pabom.app` |
+| 운영 서버       | 실서비스    | `https://api.pabom.app`     |
 
-- 데모 서버는 로그인도 목업이라 카카오·구글 콘솔이나 백엔드 설정이 필요 없다. 데이터는 보는 사람 브라우저에만 저장된다
-- 개발 서버는 백엔드 API가 생기는 대로 `NEXT_PUBLIC_API_LIVE`에 묶음을 늘리고, 다 생기면 목업을 끈다
+예전 `NEXT_PUBLIC_API_MOCKING`·`NEXT_PUBLIC_API_LIVE`는 더 이상 읽지 않는다. 배포 설정에 남아 있으면 지워도 된다.
 
 ## 로그인 (백엔드 연동)
 
@@ -97,7 +86,7 @@ state 쿠키는 localhost 쪽에 있어서 맞지 않는다).
 
 | 명령                | 설명                                                                       |
 | ------------------- | -------------------------------------------------------------------------- |
-| `pnpm dev`          | 웹 개발 서버 (서비스 워커 비활성, MSW 사용 가능)                           |
+| `pnpm dev`          | 웹 개발 서버 (서비스 워커 비활성)                                          |
 | `pnpm dev:https`    | 웹 로컬 HTTPS. 웹 푸시 테스트용                                            |
 | `pnpm dev:mobile`   | Expo 개발 서버 (`expo start`). QR을 Expo Go로 읽거나 `a`/`i`로 에뮬레이터  |
 | `pnpm build`        | 웹: `next build` 후 `serwist build`로 `public/sw.js` 생성                  |
@@ -121,7 +110,7 @@ state 쿠키는 localhost 쪽에 있어서 맞지 않는다).
 - **Next.js 16** (App Router, Turbopack)
 - **Tailwind CSS v4 + shadcn/ui** (Radix). 컴포넌트는 `pnpm dlx shadcn@latest add <name>` → `apps/web/src/shared/ui`
 - **React Hook Form** (폼) / **Zustand** (필요할 때만 클라이언트 상태)
-- **MSW** (API 목), **Serwist** (서비스 워커, 오프라인, 웹 푸시)
+- **Serwist** (서비스 워커, 오프라인, 웹 푸시)
 - **Vitest + Testing Library**, **Playwright**
 - 폰트: Pretendard Variable (`next/font/local`)
 
@@ -142,23 +131,22 @@ FSD(Feature-Sliced Design)를 간소화해서 쓴다. 위 레이어는 아래 �
 packages/core/src/            @pabom/core — 웹·앱 공통. entities → api → domain · config · lib · design
   domain/     zod 스키마 + 순수 업무 규칙
   api/        ky 클라이언트(토큰 재발급)·endpoints·adapters·query-keys·query-client
-  entities/   queryOptions + 표시용 순수 함수 (pet, routine, record, task, species, session, handover)
+  entities/   queryOptions + 표시용 순수 함수 (pet, routine, record, task, species, session)
   config/     env (NEXT_PUBLIC_* ?? EXPO_PUBLIC_*)
   lib/        date, josa
   design/     tokens (팔레트·타이포·반경·그림자)
 
 apps/web/src/                 Next.js. app → features → entities → shared
   app/        라우팅, 레이아웃, 화면 조립  — (public) 로그인 전, (app) 로그인 후, (app)/(tabs) 오늘·개체·설정
-  features/   사용자 행동 단위             — auth, pet-form, task-actions, record-editor, routine-editor, pet-lifecycle, handover
+  features/   사용자 행동 단위             — auth, pet-form, task-actions, record-editor, routine-editor, pet-lifecycle
   entities/   웹 UI(PetCard·TaskCard·RecordRow) + core 의 쿼리를 다시 내보냄
   shared/     웹 전용 — ui(shadcn), lib(cn·image)
-  mocks/      MSW 핸들러 + 목업 DB(db.ts) + 업무 규칙 흉내(logic.ts)
 
 apps/mobile/src/              Expo Router. app → screens → features → entities → shared
   app/        라우트 파일만 (얇은 래퍼). _layout.tsx 가 QueryClientProvider·스플래시·토스트·세션 만료 창
               welcome·agreements·terms·auth/callback 로그인 전, (app) 로그인 후(RequireAuth), (app)/(tabs) 오늘·개체·설정
-  screens/    화면 컴포넌트 — home, pets, settings, handover (웹 app/**/\*-screen.tsx 와 1:1)
-  features/   웹과 같은 이름 — auth, pet-form, task-actions, record-editor, routine-editor, pet-lifecycle, handover
+  screens/    화면 컴포넌트 — home, pets, settings (웹 app/**/\*-screen.tsx 와 1:1)
+  features/   웹과 같은 이름 — auth, pet-form, task-actions, record-editor, routine-editor, pet-lifecycle
   entities/   앱 UI(PetCard·TaskCard·RecordRow) + core 의 쿼리를 다시 내보냄
   shared/     앱 전용 — ui(theme·text·button·sheet·calendar·…), lib(image·share·session-storage·navigation)
 ```
@@ -180,15 +168,37 @@ apps/mobile/src/              Expo Router. app → screens → features → enti
 
 ## 앱에서 다른 점·아직 안 되는 것
 
-- **로그인 되돌아오기.** 앱은 `expo-web-browser` 인증 창으로 카카오·구글을 띄우고 `pabom://auth/callback/{provider}?code&state`
-  로 돌아오길 기다린다(`src/features/auth`). 그런데 백엔드 Redirect URI 는 웹(`/api/v1/auth/{provider}/callback`)으로 고정돼 있어,
-  **백엔드(또는 웹 콜백)가 앱 스킴으로 넘겨 주기 전에는 로그인이 끝나지 않는다.** state 쿠키는 RN 네트워크 쿠키 저장소가 들고 있어
-  앱 스킴으로만 돌아오면 그대로 동작한다.
+- **로그인.** 빌드에 그 서비스의 SDK 키가 있으면 SDK로, 없으면 브라우저로 로그인한다 (`src/features/auth`).
+  - **SDK** (`social.ts`): 카카오는 `@react-native-seoul/kakao-login`(카카오톡이 있으면 카카오톡에서 동의 한 번, 없으면 카카오계정 화면),
+    구글은 `@react-native-google-signin/google-signin`. 받은 토큰을 `POST /api/v1/auth/{provider}/token` 으로 보내면 백엔드가 검증한다
+    (카카오는 서버의 `KAKAO_APP_ID`, 구글은 `GOOGLE_CLIENT_ID` = 웹 클라이언트 ID 와 비교).
+  - **브라우저**: `expo-web-browser` 인증 창 → 백엔드 `app-callback` → `pabom(-dev)://auth/callback/{provider}?code&state`.
+  - 키는 공개 값이다. 개발 앱은 `eas.json` 프로필 env, 로컬은 `apps/mobile/.env.local` (`.env.example` 참고).
+    `EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY`, `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`. 바꾸면 네이티브를 다시 빌드한다.
+  - 콘솔 등록은 앱마다(번들 ID·패키지명) 따로다. 운영 `app.pabom.mobile`, 개발 `app.pabom.mobile.dev`.
+    카카오 디벨로퍼스 > 플랫폼에 iOS 번들 ID·Android 패키지명·키 해시, Google Cloud 에 iOS·Android 클라이언트(Android 는 서명 SHA-1).
+    키 해시·SHA-1 은 빌드한 키마다 다르다 (로컬 디버그 키, EAS 키, Play 앱 서명 키). 로컬 디버그 키는 Expo 템플릿 공용이라 개발용 앱에만 등록한다.
+  - iOS 는 Expo 58 템플릿이 주소를 SceneDelegate 로 받아, `app.config.ts` 가 카카오톡에서 돌아오는 주소를 카카오 SDK 에 넘기도록 고친다.
 - **세션 저장.** `configureSessionStorage()` 에 `expo-secure-store` 어댑터(`src/shared/lib/session-storage.ts`)를 끼웠다.
   refresh 토큰은 웹과 같이 백엔드 쿠키이고, RN 이 쿠키를 보관한다.
 - **사진.** `expo-image-picker` 로 고르고 `expo-image-manipulator` 로 웹과 같은 규칙(긴 변 1600px·JPEG 0.85)으로 줄여 올린다.
-- **QR 저장.** 파일 다운로드 대신 PNG 를 캐시에 쓰고 기기 공유 창(`expo-sharing`)으로 넘긴다.
-- **MSW 목업·웹 푸시·오프라인 서비스 워커**는 웹 전용이다. 앱은 항상 진짜 백엔드를 부른다(`EXPO_PUBLIC_API_BASE_URL`).
+- **웹 푸시·오프라인 서비스 워커**는 웹 전용이다. 앱은 항상 진짜 백엔드를 부른다(`EXPO_PUBLIC_API_BASE_URL`).
+
+## 앱 배포 (EAS)
+
+개발 앱 "파봄(dev)"과 운영 앱 "파봄"을 따로 배포하고, 각 워크플로가 iOS·Android 를 함께 빌드한다.
+빌드 설정과 앱에 들어가는 공개 키는 `apps/mobile/eas.json` 프로필의 `env`에 있고, GitHub Actions 는 `EXPO_TOKEN` 시크릿만 쓴다.
+서명 키(iOS 인증서, Android 키스토어)와 스토어 제출 키는 EAS 서버에 있다(`eas credentials`).
+
+| 앱                               | 프로필·워크플로              | 언제                             | iOS        | Android                                                |
+| -------------------------------- | ---------------------------- | -------------------------------- | ---------- | ------------------------------------------------------ |
+| 파봄(dev) `app.pabom.mobile.dev` | `preview` · `mobile-dev.yml` | develop 머지, 수동 실행          | TestFlight | APK, expo.dev 설치 링크                                |
+| 파봄 `app.pabom.mobile`          | `production` · `mobile.yml`  | main 수동 실행, `mobile-v*` 태그 | TestFlight | AAB, 수동 실행에서 고르면 Play 내부 테스트 트랙에 초안 |
+
+- CI 는 서명 키를 새로 만들 수 없다. 새 앱(번들 ID·패키지명)은 처음 한 번 로컬에서 `cd apps/mobile && eas credentials` 로 만든다.
+  Android 키스토어를 만들면 그 SHA-1 을 Google Cloud(Android 클라이언트)와 카카오(키 해시)에 등록한다.
+- Play 제출은 Play Console 에 앱을 만들고 첫 AAB 를 손으로 올린 뒤에만 된다(Google API 제약). 제출 키는 Google 서비스 계정 JSON 을
+  `eas credentials -p android` → Google Service Account 로 EAS 에 올린다. Play 가 다시 서명하므로 Play 앱 서명 키의 SHA-1 도 따로 등록한다.
 
 ## 화면 틀 (웹)
 

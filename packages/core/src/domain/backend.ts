@@ -26,13 +26,23 @@ export const backendMetaSchema = z.object({ timestamp: dateTime, path: z.string(
  * CLEAN·FEED·FEED_INSECT·MIST·SHED_CHECK·UVB_LAMP·WATER·WEIGHT·HUMID_HIDE·MULTIVITAMIN) 앞으로 늘 수 있다.
  * 이름은 careItemName·itemName, 기록 방식은 recordType(OX·FEED·WEIGHT)으로 받는다
  */
-export const backendOutcomeSchema = z.enum(["ATE_ALL", "ATE_PART", "REFUSED", "NOT_OBSERVED"]);
+export const backendOutcomeSchema = z.enum([
+  "ATE_ALL",
+  "ATE_PART",
+  "REFUSED",
+  "NOT_OBSERVED",
+  /** 크레스티드 게코 인공 사료(DIET) 급여 전용 */
+  "EATING_TRACE_FOUND",
+  "EATING_TRACE_NOT_FOUND",
+]);
 export type BackendOutcome = z.infer<typeof backendOutcomeSchema>;
 export const OUTCOME_CODE: Record<Intake, BackendOutcome> = {
   all: "ATE_ALL",
   partial: "ATE_PART",
   none: "REFUSED",
   unobserved: "NOT_OBSERVED",
+  trace_found: "EATING_TRACE_FOUND",
+  trace_not_found: "EATING_TRACE_NOT_FOUND",
 };
 
 export const skipReasonCodeSchema = z.enum(["PET_CONDITION", "SCHEDULE", "OTHER"]);
@@ -48,7 +58,11 @@ export const backendRecordTypeSchema = z.enum(["DONE", "SKIPPED"]);
 export const timePrecisionSchema = z.enum(["EXACT", "DATE_ONLY"]);
 export const todayStatusSchema = z.enum(["OVERDUE", "DUE", "NEEDS_RESULT", "DONE", "SKIPPED"]);
 export type TodayStatus = z.infer<typeof todayStatusSchema>;
-export const cycleSourceSchema = z.enum(["GUIDELINE", "USER_CUSTOM"]);
+/**
+ * 주기가 정해진 곳: GUIDELINE · USER_CUSTOM · HANDOVER(인계 카드로 받은 체크 리스트).
+ * 화면은 USER_CUSTOM 인지만 본다. 값이 늘어도 개체 상세·체크 리스트가 통째로 막히지 않게 문자열로 받는다
+ */
+export const cycleSourceSchema = z.string();
 /** 관리 루틴 수정 이유 (UpdateRoutineRequest.reason). 앱 화면에는 아직 이유 입력이 없다 */
 export const routineReasonSchema = z.enum([
   "BOTHERSOME",
@@ -97,7 +111,7 @@ export const backendPetRoutineSchema = z.object({
   recordType: z.string(),
   /** 적용 조건 설명 (H04 '적용 조건'에 그대로 보여 준다) */
   description: z.string().nullish(),
-  // ── 백엔드에 아직 없는 값. [백엔드 요청] 급여 먹이 이름. 목업만 준다 ──
+  // ── 백엔드에 아직 없는 값. [백엔드 요청 backend#64] 급여 먹이 이름 ──
   foodName: z.string().nullish(),
 });
 export type BackendPetRoutine = z.infer<typeof backendPetRoutineSchema>;
@@ -146,7 +160,11 @@ export const backendRoutineMutationSchema = z.object({
 /** 완료·건너뛰기·미루기 뒤의 루틴 상태 (RoutineState) */
 export const backendRoutineStateSchema = z.object({
   id,
-  lastDoneOn: date.nullable(),
+  /**
+   * 미루기 응답에는 이 칸이 아예 없다 (스웨거와 다름, dev 서버 확인).
+   * 대신 baseDueOn·postponedTo·postponedAt이 온다. 없으면 null로 본다 [백엔드 확인 필요]
+   */
+  lastDoneOn: date.nullish(),
   nextDueOn: date.nullable(),
 });
 export type BackendRoutineState = z.infer<typeof backendRoutineStateSchema>;
@@ -183,7 +201,7 @@ export type BackendRoutineUpdate = {
   startDate?: string;
   reason?: z.infer<typeof routineReasonSchema>;
   reasonNote?: string;
-  /** [백엔드 요청] 급여 먹이 이름. 스웨거에 없어 목업만 받는다 */
+  /** [백엔드 요청 backend#64] 급여 먹이 이름. 아직 스웨거에 없다 */
   foodName?: string | null;
 };
 
@@ -233,7 +251,9 @@ export const backendTaskSchema = z.object({
       unit: z.string().nullish(),
     })
     .nullish(),
-  // ── 백엔드에 아직 없는 값. [백엔드 요청] 화면(D1 카드 두 번째 줄)에 필요해 목업만 준다 ──
+  /** 급여 할 일의 먹이 이름. 완료한 급여는 기록에 적은 먹이 이름이 온다 (backend#73) */
+  foodName: z.string().nullish(),
+  // ── 백엔드에 아직 없는 값. [백엔드 요청] 화면(D1 카드 두 번째 줄)에 필요하다 ──
   /** N일마다 */
   intervalDays: z.number().int().nullish(),
   /** 미룬 할 일이면 원래 예정일 */
